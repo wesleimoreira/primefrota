@@ -1,0 +1,133 @@
+﻿@* Dialog com os Termos de Uso e Política de Privacidade. *@
+@* Chamado por Registro.razor (aceite inicial) e PerfilEmpresa.razor (revisão). *@
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6" Style="font-weight: 700;">
+            Termos de Uso e Política de Privacidade
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+
+        <MudText Typo="Typo.overline" Class="mb-2" Style="color:#5f6368; font-weight:600;">
+            Última atualização: março de 2026
+        </MudText>
+
+        <MudText Typo="Typo.body1" Class="mb-3" Style="font-weight:700;">
+            1. Aceitação dos Termos
+        </MudText>
+
+        <MudText Typo="Typo.body2" Class="mb-4" Style="color:#3c4043; line-height:1.7;">
+            Ao acessar ou utilizar a plataforma <b>Prime Frota</b>, o usuário declara ter lido,
+            compreendido e concordado com os presentes Termos de Uso e com esta Política de
+            Privacidade. Caso não concorde com qualquer condição aqui estabelecida,
+            recomendamos que não utilize os serviços oferecidos pela plataforma.
+        </MudText>
+
+
+        <MudText Typo="Typo.body1" Class="mb-3" Style="font-weight:700;">
+            2. Uso da Plataforma
+        </MudText>
+
+        <MudText Typo="Typo.body2" Class="mb-4" Style="color:#3c4043; line-height:1.7;">
+            A plataforma <b>Prime Frota</b> é destinada ao gerenciamento e controle de frotas
+            de veículos, permitindo o registro de informações operacionais, manutenções,
+            motoristas e demais dados relacionados à gestão da frota.
+            <br /><br />
+            O usuário é responsável por manter a confidencialidade de suas credenciais de
+            acesso e por todas as atividades realizadas em sua conta dentro da plataforma.
+        </MudText>
+
+
+        <MudText Typo="Typo.body1" Class="mb-3" Style="font-weight:700;">
+            3. Coleta e Tratamento de Dados
+        </MudText>
+
+        <MudText Typo="Typo.body2" Class="mb-4" Style="color:#3c4043; line-height:1.7;">
+            A <b>Prime Frota</b> coleta e processa apenas os dados necessários para o correto
+            funcionamento da plataforma, incluindo informações da empresa, veículos,
+            motoristas e registros operacionais da frota.
+            <br /><br />
+            O tratamento dessas informações ocorre em conformidade com a
+            <b>Lei Geral de Proteção de Dados (Lei nº 13.709/2018 - LGPD)</b>,
+            garantindo medidas adequadas de segurança, confidencialidade e
+            proteção das informações.
+        </MudText>
+
+
+        <MudText Typo="Typo.body1" Class="mb-3" Style="font-weight:700;">
+            4. Compartilhamento de Informações
+        </MudText>
+
+        <MudText Typo="Typo.body2" Class="mb-4" Style="color:#3c4043; line-height:1.7;">
+            Os dados cadastrados na plataforma não são comercializados ou
+            compartilhados com terceiros, exceto nas seguintes situações:
+            <br /><br />
+            • Quando houver obrigação legal ou determinação judicial<br />
+            • Quando necessário para a operação técnica do serviço<br />
+            • Quando houver consentimento expresso do usuário
+        </MudText>
+
+
+        <MudText Typo="Typo.body1" Class="mb-3" Style="font-weight:700;">
+            5. Responsabilidades do Usuário
+        </MudText>
+
+        <MudText Typo="Typo.body2" Class="mb-4" Style="color:#3c4043; line-height:1.7;">
+            O usuário é responsável pela veracidade e atualização das informações
+            inseridas na plataforma.
+            <br /><br />
+            A <b>Prime Frota</b> não se responsabiliza por decisões operacionais,
+            administrativas ou financeiras tomadas com base em dados incorretos
+            ou incompletos cadastrados pelos usuários.
+        </MudText>
+
+
+        <MudText Typo="Typo.body1" Class="mb-3" Style="font-weight:700;">
+            6. Armazenamento e Exclusão de Dados
+        </MudText>
+
+        <MudText Typo="Typo.body2" Class="mb-4" Style="color:#3c4043; line-height:1.7;">
+            Os dados cadastrados permanecerão armazenados enquanto a conta
+            estiver ativa ou conforme necessário para cumprimento de obrigações
+            legais e operacionais.
+            <br /><br />
+            Em caso de cancelamento da conta, as informações poderão ser mantidas
+            por até <b>30 dias</b> antes de sua exclusão definitiva, salvo quando
+            houver obrigação legal de retenção por período superior.
+        </MudText>
+
+
+        <MudText Typo="Typo.body1" Class="mb-3" Style="font-weight:700;">
+            7. Alterações nos Termos
+        </MudText>
+
+        <MudText Typo="Typo.body2" Class="mb-2" Style="color:#3c4043; line-height:1.7;">
+            A <b>Prime Frota</b> poderá atualizar estes Termos de Uso e Política
+            de Privacidade a qualquer momento, visando melhorias no serviço ou
+            adequação a mudanças legais.
+            <br /><br />
+            Sempre que ocorrerem alterações relevantes, os usuários serão
+            informados por meio da própria plataforma ou por comunicação
+            eletrônica.
+        </MudText>
+
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Fechar"
+                   Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Style="text-transform:none; border-radius:10px; font-weight:600;">
+            Fechar
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    private void Fechar() => MudDialog.Close();
+}

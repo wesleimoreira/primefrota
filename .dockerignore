@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+.git/
+.github/
+**/node_modules/
+**/*.user
+**/*.suo
+Tests/
+nginx/
+docker-compose*.yml
+*.md
+.editorconfig
+.gitignore
+**/logs/
+**/uploads/

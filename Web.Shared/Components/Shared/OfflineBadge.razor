@@ -1,0 +1,45 @@
+﻿@using Web.Shared.Services.Offline
+@inject IConnectivityService Connectivity
+@inject ISyncService SyncService
+@implements IDisposable
+
+@if (!_isOnline)
+{
+    <MudChip T="string" Color="Color.Warning" Size="Size.Small" Icon="@Icons.Material.Filled.WifiOff">
+        Offline
+    </MudChip>
+}
+else if (SyncService.PendingCount > 0)
+{
+    <MudChip T="string" Color="Color.Info" Size="Size.Small" Icon="@Icons.Material.Filled.Sync" OnClick="@(() => SyncService.SyncAsync())">
+        @(SyncService.IsSyncing ? "Sincronizando..." : $"{SyncService.PendingCount} pendente(s)")
+    </MudChip>
+}
+
+@code {
+    private bool _isOnline = true;
+
+    protected override void OnInitialized()
+    {
+        _isOnline = Connectivity.IsOnline;
+        Connectivity.ConnectivityChanged += OnConnectivityChanged;
+        SyncService.SyncStateChanged += OnSyncStateChanged;
+    }
+
+    private void OnConnectivityChanged(bool online)
+    {
+        _isOnline = online;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnSyncStateChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Connectivity.ConnectivityChanged -= OnConnectivityChanged;
+        SyncService.SyncStateChanged -= OnSyncStateChanged;
+    }
+}

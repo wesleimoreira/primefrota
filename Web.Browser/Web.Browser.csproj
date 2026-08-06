@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>Web.Browser</RootNamespace>
+        <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <Content Remove="wwwroot\pf-icon-192.png" />
+      <Content Remove="wwwroot\pf-icon-512.png" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="MudBlazor" Version="9.1.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Web.Shared\Web.Shared.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="wwwroot\downloads\" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <None Include="wwwroot\pf-icon-512.png" />
+      <None Include="wwwroot\pf-icon-192.png" />
+    </ItemGroup>
+
+</Project>

@@ -1,0 +1,280 @@
+@inject IEmpresaApiService EmpresaService
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<MudNavMenu Rounded="true" Margin="Margin.Dense" Class="@(DrawerOpen ? "pa-2" : "pa-1")" Style="gap: 2px;">
+
+    @* ── Cabeçalho: logo + nome da empresa ─────────────────────────── *@
+    <div style="padding: 4px 4px 8px;">
+        <AuthorizeView Roles="Admin">
+            <Authorized>
+                @if (DrawerOpen)
+                {
+                    @* <a href> é o método mais confiável no MAUI Blazor — o router Blazor intercepta cliques em links internos *@
+                    <a href="/empresa/perfil" style="display: block; text-decoration: none; color: inherit;">
+                        <MudPaper Elevation="0" Class="d-flex align-center gap-3 pa-3" Style="border-radius: 12px; background: rgba(26,115,232,0.06); border: 1px solid rgba(26,115,232,0.12); cursor: pointer;">
+                            @AvatarEmpresa(36)
+                            <div style="flex: 1; min-width: 0;">
+                                <MudText Typo="Typo.body2" Style="font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3;">
+                                    @(_empresa?.NomeFantasia ?? "Minha Empresa")
+                                </MudText>
+                                <MudText Typo="Typo.caption" Style="opacity: 0.5; line-height: 1.2;">
+                                    @(_empresa?.Plano.ToString() ?? string.Empty)
+                                </MudText>
+                            </div>
+                            <MudIcon Icon="@Icons.Material.Rounded.ChevronRight" Size="Size.Small" Style="opacity: 0.35; flex-shrink: 0;" />
+                        </MudPaper>
+                    </a>
+                }
+                else
+                {
+                    <a href="/empresa/perfil" style="display: flex; justify-content: center; padding: 4px 0; text-decoration: none; cursor: pointer;">
+                        @AvatarEmpresa(40)
+                    </a>
+                }
+            </Authorized>
+            <NotAuthorized>
+                @if (DrawerOpen)
+                {
+                    <div class="d-flex align-center gap-3 pa-3" style="border-radius: 12px; background: rgba(0,0,0,0.03);">
+                        @AvatarEmpresa(36)
+                        <MudText Typo="Typo.body2" Style="font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            @(_empresa?.NomeFantasia ?? string.Empty)
+                        </MudText>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex justify-center" style="padding: 4px 0;">
+                        @AvatarEmpresa(40)
+                    </div>
+                }
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
+
+    <MudDivider Class="mb-1" />
+
+    @* ── Painel Admin (apenas Master) ────────────────────────────────── *@
+    <AuthorizeView Roles="Master">
+        <MudNavLink Href="/admin/empresas" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.AdminPanelSettings" Class="@Nav("/admin")">
+            Painel Admin
+        </MudNavLink>
+        <MudDivider Class="mb-1" />
+    </AuthorizeView>
+
+    @* ── Principal ──────────────────────────────────────────────────── *@
+    <MudNavLink Href="/dashboard" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.SpaceDashboard" Class="@Nav("/dashboard", true)">
+        Início
+    </MudNavLink>
+
+    @* ── Painel do Motorista (apenas role Motorista) ─────────────────── *@
+    <AuthorizeView Roles="Motorista">
+        <MudNavLink Href="/meu-painel" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.AccountCircle" Class="@Nav("/meu-painel")">
+            Meu Painel
+        </MudNavLink>
+    </AuthorizeView>
+
+    @* ── Seções administrativas (Admin, Administrativo) ────── *@
+    <AuthorizeView Roles="Admin,Administrativo" Context="_adminCtx">
+
+        @* ── Frota ──────────────────────────────────────────────────── *@
+        @if (DrawerOpen)
+        {
+            <MudText Typo="Typo.caption" Class="px-4 pt-2 pb-0" Style="font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; opacity: 0.4; font-size: 0.62rem;">
+                Frota
+            </MudText>
+        }
+
+        <MudNavLink Href="/veiculos" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.DirectionsCar" Class="@Nav("/veiculos")">
+            Veículos
+        </MudNavLink>
+
+        <MudNavLink Href="/motoristas" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.People" Class="@Nav("/motoristas")">
+            Motoristas
+        </MudNavLink>
+
+        <MudNavLink Href="/pneus" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.TripOrigin" Class="@Nav("/pneus")">
+            Pneus
+        </MudNavLink>
+
+        @* ── Operações ──────────────────────────────────────────────── *@
+        @if (DrawerOpen)
+        {
+            <MudText Typo="Typo.caption" Class="px-4 pt-2 pb-0" Style="font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; opacity: 0.4; font-size: 0.62rem;">
+                Operações
+            </MudText>
+        }
+
+        <MudNavLink Href="/abastecimentos" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.LocalGasStation" Class="@Nav("/abastecimentos")">
+            Abastecimentos
+        </MudNavLink>
+
+        <MudNavLink Href="/manutencoes" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.Build" Class="@Nav("/manutencoes")">
+            Manutenções
+        </MudNavLink>
+
+        <MudNavLink Href="/viagens" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.Route" Class="@Nav("/viagens")">
+            Viagens
+        </MudNavLink>
+
+        <MudNavLink Href="/rastreamento" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.GpsFixed" Class="@Nav("/rastreamento")">
+            Rastreamento
+        </MudNavLink>
+
+        <MudNavLink Href="/checklists" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.Checklist" Class="@Nav("/checklists")">
+            Checklists
+        </MudNavLink>
+
+        @* ── Análise ────────────────────────────────────────────────── *@
+        @if (DrawerOpen)
+        {
+            <MudText Typo="Typo.caption" Class="px-4 pt-2 pb-0" Style="font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; opacity: 0.4; font-size: 0.62rem;">
+                Análise
+            </MudText>
+        }
+
+        <MudNavLink Href="/relatorios" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.BarChart" Class="@Nav("/relatorios")">
+            Relatórios
+        </MudNavLink>
+
+        <MudNavLink Href="/multas" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.Receipt" Class="@Nav("/multas")">
+            Multas
+        </MudNavLink>
+
+        <MudNavLink Href="/alertas" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.Notifications" Class="@Nav("/alertas")">
+            Alertas
+        </MudNavLink>
+
+        <MudNavLink Href="/score/ranking" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.Leaderboard" Class="@Nav("/score")">
+            Ranking
+        </MudNavLink>
+
+        @* ── Dados ──────────────────────────────────────────────────── *@
+        @if (DrawerOpen)
+        {
+            <MudText Typo="Typo.caption" Class="px-4 pt-2 pb-0" Style="font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; opacity: 0.4; font-size: 0.62rem;">
+                Dados
+            </MudText>
+        }
+
+        <MudNavLink Href="/exportacao" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.FileDownload" Class="@Nav("/exportacao")">
+            Exportação
+        </MudNavLink>
+
+        <MudNavLink Href="/importacao" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.FileUpload" Class="@Nav("/importacao")">
+            Importação
+        </MudNavLink>
+
+        @* ── Configurações ──────────────────────────────────────────── *@
+        <MudDivider Class="mt-1 mb-1" />
+
+        @if (DrawerOpen)
+        {
+            <MudNavGroup Title="Configurações" Icon="@Icons.Material.Rounded.Settings" Expanded="_configAberto">
+                <AuthorizeView Roles="Admin,Administrativo">
+                    <MudNavLink Href="/usuarios" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.ManageAccounts" Class="@Nav("/usuarios")">
+                        Usuários
+                    </MudNavLink>
+                </AuthorizeView>
+
+                <AuthorizeView Roles="Admin">
+                    <MudNavLink Href="/integracoes" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.Extension" Class="@Nav("/integracoes")">
+                        Integrações
+                    </MudNavLink>
+                </AuthorizeView>
+
+                @if (_isDevelopment)
+                {
+                    <AuthorizeView Roles="Admin">
+                        <MudNavLink Href="/debug/logs" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.BugReport" Class="@Nav("/debug")">
+                            Logs do App
+                        </MudNavLink>
+                    </AuthorizeView>
+                }
+            </MudNavGroup>
+        }
+        else
+        {
+            <AuthorizeView Roles="Admin,Administrativo">
+                <MudNavLink Href="/usuarios" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.ManageAccounts" Class="@Nav("/usuarios")">
+                    Usuários
+                </MudNavLink>
+            </AuthorizeView>
+
+            <AuthorizeView Roles="Admin">
+                <MudNavLink Href="/integracoes" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.Extension" Class="@Nav("/integracoes")">
+                    Integrações
+                </MudNavLink>
+            </AuthorizeView>
+
+            @if (_isDevelopment)
+            {
+                <AuthorizeView Roles="Admin">
+                    <MudNavLink Href="/debug/logs" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.BugReport" Class="@Nav("/debug")">
+                        Logs
+                    </MudNavLink>
+                </AuthorizeView>
+            }
+        }
+
+    </AuthorizeView>
+
+</MudNavMenu>
+
+@code {
+    [Parameter] public bool DrawerOpen { get; set; }
+
+    private EmpresaResponseDto? _empresa;
+    private bool _configAberto = true;
+    private bool _isDevelopment;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        _empresa = await EmpresaService.GetMinhaEmpresaAsync();
+        try
+        {
+            var envName = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
+            _isDevelopment = string.Equals(envName, "Development", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            _isDevelopment = false;
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+        => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+        => Navigation.LocationChanged -= OnLocationChanged;
+
+    /// <summary>Retorna a classe CSS de destaque se o path atual corresponder ao href.</summary>
+    private string Nav(string href, bool exact = false)
+    {
+        var path = new Uri(Navigation.Uri).AbsolutePath;
+        var h = "/" + href.TrimStart('/');
+        var active = exact
+            ? string.Equals(path, h, StringComparison.OrdinalIgnoreCase)
+            : path.StartsWith(h, StringComparison.OrdinalIgnoreCase);
+        return active ? "frota-nav-active" : "";
+    }
+
+    private RenderFragment AvatarEmpresa(int size) => __builder =>
+    {
+        var px = $"{size}px";
+        if (!string.IsNullOrWhiteSpace(_empresa?.LogoUrl))
+        {
+            <MudAvatar Style="@($"width: {px}; height: {px}; flex-shrink: 0;")">
+                <MudImage Src="@_empresa.LogoUrl" Alt="Logo" />
+            </MudAvatar>
+        }
+        else
+        {
+            <MudAvatar Style="@($"width: {px}; height: {px}; flex-shrink: 0; background: {_empresa?.CorPrimaria ?? "#1a73e8"};")">
+                <MudIcon Icon="@Icons.Material.Rounded.Business" Style="color: white;" Size="Size.Small" />
+            </MudAvatar>
+        }
+    };
+}

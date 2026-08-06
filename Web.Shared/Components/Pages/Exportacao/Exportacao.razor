@@ -1,0 +1,126 @@
+﻿@page "/exportacao"
+@attribute [Authorize]
+@inject IExportApiService ExportService
+@inject ISnackbar Snackbar
+
+<PageHeader Title="Exportação de Relatórios" BreadcrumbItems="_breadcrumbs" />
+
+@if (_downloading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+}
+
+<MudGrid Spacing="3">
+    @foreach (var grupo in _relatorios.GroupBy(r => r.Categoria))
+    {
+        <MudItem xs="12">
+            <MudText Typo="Typo.h6" Class="mb-2">@grupo.Key</MudText>
+        </MudItem>
+        @foreach (var relatorio in grupo)
+        {
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Elevation="0" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+                    <MudCardContent>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudIcon Icon="@relatorio.Icon" Color="Color.Primary" />
+                            <MudText Typo="Typo.subtitle1" Style="font-weight: 600;">@relatorio.Nome</MudText>
+                        </MudStack>
+                        @if (relatorio.NeedsDates)
+                        {
+                            <MudStack Row="true" Spacing="2" Class="mt-3">
+                                <MudDatePicker @bind-Date="relatorio.DataInicio" Label="Data Inicial"
+                                               Variant="Variant.Outlined" Margin="Margin.Dense"
+                                               DateFormat="dd/MM/yyyy" />
+                                <MudDatePicker @bind-Date="relatorio.DataFim" Label="Data Final"
+                                               Variant="Variant.Outlined" Margin="Margin.Dense"
+                                               DateFormat="dd/MM/yyyy" />
+                            </MudStack>
+                        }
+                    </MudCardContent>
+                    <MudCardActions Class="pa-3 pt-0">
+                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Rounded.TableChart"
+                                   OnClick="@(() => Exportar(relatorio, "excel"))"
+                                   Disabled="_downloading"
+                                   Style="border-radius: 14px; text-transform: none;">
+                            Excel
+                        </MudButton>
+                        @if (relatorio.TemPdf)
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small"
+                                       StartIcon="@Icons.Material.Rounded.PictureAsPdf" Class="ml-2"
+                                       OnClick="@(() => Exportar(relatorio, "pdf"))"
+                                       Disabled="_downloading"
+                                       Style="border-radius: 14px; text-transform: none;">
+                                PDF
+                            </MudButton>
+                        }
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        }
+    }
+</MudGrid>
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Exportação", null, disabled: true)
+    ];
+
+    private bool _downloading;
+
+    private readonly List<RelatorioItem> _relatorios =
+    [
+        new("Consumo Médio", "Relatórios", "consumo-medio", Icons.Material.Rounded.LocalGasStation, false, true),
+        new("Documentos Vencendo", "Relatórios", "documentos-vencendo", Icons.Material.Rounded.Assignment, false, false),
+        new("Resumo da Frota", "Relatórios", "resumo-frota", Icons.Material.Rounded.Assessment, false, true),
+        new("Custos por Veículo", "Custos", "custos-por-veiculo", Icons.Material.Rounded.AttachMoney, true, false),
+        new("Multas por Período", "Custos", "multas-por-periodo", Icons.Material.Rounded.Receipt, true, true),
+        new("Comparativo de Veículos", "Custos", "comparativo", Icons.Material.Rounded.CompareArrows, true, false),
+    ];
+
+    private async Task Exportar(RelatorioItem relatorio, string formato)
+    {
+        _downloading = true;
+        try
+        {
+            var endpoint = $"{relatorio.Endpoint}/{formato}";
+            if (relatorio.NeedsDates && relatorio.DataInicio.HasValue && relatorio.DataFim.HasValue)
+                endpoint += $"?dataInicio={relatorio.DataInicio.Value:yyyy-MM-dd}&dataFim={relatorio.DataFim.Value:yyyy-MM-dd}";
+            else if (relatorio.NeedsDates)
+            {
+                Snackbar.Add("Informe a data inicial e a data final.", Severity.Warning);
+                return;
+            }
+
+            var bytes = formato == "pdf"
+                ? await ExportService.ExportarPdfAsync(endpoint)
+                : await ExportService.ExportarExcelAsync(endpoint);
+
+            if (bytes != null)
+            {
+                var ext = formato == "pdf" ? "pdf" : "xlsx";
+                var fileName = $"{relatorio.Endpoint.Replace("/", "-")}.{ext}";
+                await DownloadFile(bytes, fileName);
+                Snackbar.Add($"Arquivo exportado com sucesso.", Severity.Success);
+            }
+            else Snackbar.Add("Não foi possível exportar o arquivo.", Severity.Error);
+        }
+        catch { Snackbar.Add("Não foi possível exportar o relatório.", Severity.Error); }
+        finally { _downloading = false; }
+    }
+
+    private static async Task DownloadFile(byte[] bytes, string fileName)
+    {
+        var path = Path.Combine(Path.GetTempPath(), fileName);
+        await File.WriteAllBytesAsync(path, bytes);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+    }
+
+    private record RelatorioItem(string Nome, string Categoria, string Endpoint, string Icon, bool NeedsDates, bool TemPdf)
+    {
+        public DateTime? DataInicio { get; set; } = DateTime.Today.AddMonths(-1);
+        public DateTime? DataFim { get; set; } = DateTime.Today;
+    }
+}

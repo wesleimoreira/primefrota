@@ -1,0 +1,241 @@
+@page "/motoristas/novo"
+@page "/motoristas/editar/{Id:guid}"
+@using Web.Shared.Models
+@attribute [Authorize]
+@inject IMotoristaApiService MotoristaService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageHeader Title="@(_isEdit ? "Editar Motorista" : "Novo Motorista")" BreadcrumbItems="_breadcrumbs" />
+
+<MudCard Elevation="0" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+    <MudCardContent>
+        <MudForm @ref="_form">
+            <MudGrid Spacing="3">
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Nome" Label="Nome" Required="true" RequiredError="Nome obrigatório" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Telefone" Label="Telefone" Mask="@(new PatternMask("(00) 00000-0000"))" Required="true" RequiredError="Telefone obrigatório" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Email" Label="Email" InputType="InputType.Email" Required="true" RequiredError="E-mail obrigatório" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.CNH" Label="CNH" Required="true" MaxLength="11" RequiredError="CNH obrigatória" Variant="Variant.Outlined" Disabled="_isEdit" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudSelect @bind-Value="_model.CategoriaCNH" Label="Categoria CNH" Variant="Variant.Outlined">
+                        @foreach (var cat in Enum.GetValues<CategoriaCNH>())
+                        {
+                            <MudSelectItem Value="cat">@cat</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="_model.ValidadeCNH" Label="Validade CNH" Required="true" RequiredError="Validade CNH obrigatória" Variant="Variant.Outlined" />
+                </MudItem>
+                @if (!_isEdit)
+                {
+                    <MudItem xs="12">
+                        <MudDivider Class="my-2" />
+                        <MudPaper Elevation="0" Class="pa-4" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 16px;">
+                            <MudStack Spacing="3">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                    <MudIcon Icon="@Icons.Material.Rounded.ManageAccounts" Color="Color.Primary" />
+                                    <MudText Typo="Typo.subtitle1" Style="font-weight: 600;">Conta de acesso ao aplicativo</MudText>
+                                </MudStack>
+                                <MudCheckBox @bind-Value="CriarConta" Color="Color.Primary"
+                                             Label="Criar conta de acesso para este motorista" />
+                                @if (_criarConta)
+                                {
+                                    <MudAlert Severity="Severity.Success" Dense="true">
+                                        <MudStack Spacing="1">
+                                            <MudText Typo="Typo.body2"><strong>Login:</strong> @(_model.Email.Length > 0 ? _model.Email : "— preencha o e-mail acima")</MudText>
+                                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                                <MudText Typo="Typo.body2"><strong>Senha gerada:</strong> <code style="letter-spacing:1px;">@_senhaGerada</code></MudText>
+                                                <MudTooltip Text="Gerar nova senha">
+                                                    <MudIconButton Icon="@Icons.Material.Rounded.Refresh" Size="Size.Small"
+                                                                   OnClick="RegenerarSenha" />
+                                                </MudTooltip>
+                                            </MudStack>
+                                            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                                Anote ou envie essa senha ao motorista. Ele poderá alterá-la em <em>Meu Perfil</em> após o primeiro acesso.
+                                                Esta conta <strong>não conta</strong> no total de usuários do plano.
+                                            </MudText>
+                                        </MudStack>
+                                    </MudAlert>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                        Ative para que o motorista possa acessar o aplicativo e ver seu painel.
+                                        A conta não conta no total de usuários do plano.
+                                    </MudText>
+                                }
+                            </MudStack>
+                        </MudPaper>
+                    </MudItem>
+                }
+
+                <MudItem xs="12" Class="d-flex gap-2">
+                    <MudButton ButtonType="ButtonType.Button" OnClick="HandleSubmit" Variant="Variant.Filled" Color="Color.Primary"
+                               Disabled="_saving" Style="border-radius: 14px; text-transform: none;">
+                        @(_saving ? "Salvando..." : _isEdit ? "Salvar" : "Criar")
+                    </MudButton>
+                    <MudButton Variant="Variant.Text" Href="/motoristas" Style="border-radius: 14px; text-transform: none;">
+                        Cancelar
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+    </MudCardContent>
+</MudCard>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    private MudForm _form = default!;
+    private MotoristaFormModel _model = new();
+    private List<BreadcrumbItem> _breadcrumbs => [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Motoristas", "/motoristas"),
+        new BreadcrumbItem(_isEdit ? "Editar Motorista" : "Novo Motorista", null, disabled: true)
+    ];
+
+    private bool _isEdit;
+    private bool _saving;
+    private string _senhaGerada = string.Empty;
+
+    private bool _criarConta;
+    private bool CriarConta
+    {
+        get => _criarConta;
+        set
+        {
+            _criarConta = value;
+            if (_criarConta && string.IsNullOrEmpty(_senhaGerada))
+                _senhaGerada = GerarSenha();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id.HasValue)
+        {
+            _isEdit = true;
+            var motorista = await MotoristaService.GetByIdAsync(Id.Value);
+            if (motorista is null)
+            {
+                Snackbar.Add("Motorista não encontrado.", Severity.Error);
+                Navigation.NavigateTo("/motoristas");
+                return;
+            }
+
+            _model = new MotoristaFormModel
+            {
+                Nome = motorista.Nome,
+                CNH = motorista.CNH,
+                Telefone = motorista.Telefone,
+                Email = motorista.Email,
+                ValidadeCNH = motorista.ValidadeCNH.Date,
+                CategoriaCNH = motorista.CategoriaCNH
+            };
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid) return;
+
+        _saving = true;
+        try
+        {
+            // retira a mascara
+            _model.Telefone = new string(_model.Telefone.Where(char.IsDigit).ToArray());
+
+            ApiResult r;
+            if (_isEdit)
+            {
+                var dto = new UpdateMotoristaDto(
+                    _model.Nome,
+                    _model.Telefone,
+                    _model.Email,
+                    _model.ValidadeCNH,
+                    _model.CategoriaCNH);
+
+                r = await MotoristaService.UpdateAsync(Id!.Value, dto);
+            }
+            else
+            {
+                var dto = new CreateMotoristaDto(
+                    _model.Nome,
+                    _model.CNH,
+                    _model.Telefone,
+                    _model.Email,
+                    _model.ValidadeCNH!.Value,
+                    _model.CategoriaCNH,
+                    _criarConta ? _senhaGerada : null);
+
+                r = await MotoristaService.CreateAsync(dto);
+            }
+
+            if (r.Success)
+            {
+                string msg = _isEdit ? "Motorista atualizado." : (_criarConta ? "Motorista criado com conta de acesso." : "Motorista criado.");
+                Snackbar.Add(msg, Severity.Success);
+                Navigation.NavigateTo("/motoristas");
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void RegenerarSenha() => _senhaGerada = GerarSenha();
+
+    private static string GerarSenha()
+    {
+        const string maiusculas = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string minusculas = "abcdefghjkmnpqrstuvwxyz";
+        const string digitos    = "23456789";
+        const string especiais  = "@#!$";
+        const string todos      = maiusculas + minusculas + digitos + especiais;
+
+        var bytes = new byte[12];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(bytes);
+
+        var chars = new char[10];
+        chars[0] = maiusculas[bytes[0] % maiusculas.Length];
+        chars[1] = minusculas[bytes[1] % minusculas.Length];
+        chars[2] = digitos[bytes[2]    % digitos.Length];
+        chars[3] = especiais[bytes[3]  % especiais.Length];
+        for (int i = 4; i < 10; i++)
+            chars[i] = todos[bytes[i] % todos.Length];
+
+        // embaralha
+        for (int i = chars.Length - 1; i > 0; i--)
+        {
+            int j = bytes[i + 2] % (i + 1);
+            (chars[i], chars[j]) = (chars[j], chars[i]);
+        }
+
+        return new string(chars);
+    }
+
+    private class MotoristaFormModel
+    {
+        public string Nome { get; set; } = string.Empty;
+        public string CNH { get; set; } = string.Empty;
+        public string Telefone { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public DateTime? ValidadeCNH { get; set; }
+        public CategoriaCNH CategoriaCNH { get; set; } = CategoriaCNH.B;
+    }
+}

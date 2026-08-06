@@ -1,0 +1,286 @@
+﻿@page "/meu-painel"
+@attribute [Authorize(Roles = "Motorista")]
+@inject IMotoristaApiService MotoristaService
+@inject ISnackbar Snackbar
+
+<PageTitle>Meu Painel</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="pa-4">
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+    }
+
+    @* — Perfil — *@
+    @if (_perfil != null)
+    {
+        <MudGrid Spacing="3" Class="mb-4">
+            <MudItem xs="12" md="5">
+                <MudPaper Elevation="1" Class="pa-4" Style="border-radius: 16px; height: 100%;">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                        <MudAvatar Style="width: 64px; height: 64px; background: linear-gradient(135deg, #1a73e8, #4a9af5);">
+                            <MudIcon Icon="@Icons.Material.Rounded.Person" Size="Size.Large" Style="color: white;" />
+                        </MudAvatar>
+                        <div>
+                            <MudText Typo="Typo.h6" Style="font-weight: 700;">@_perfil.Nome</MudText>
+                            <MudText Typo="Typo.caption" Style="color: #5f6368;">
+                                CNH @_perfil.CNH → Cat. @_perfil.CategoriaCNH
+                            </MudText>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mt-1">
+                                <MudChip T="string" Color="@(_perfil.Status == StatusMotorista.Ativo ? Color.Success : Color.Default)" Size="Size.Small" Variant="Variant.Filled">
+                                    @_perfil.Status
+                                </MudChip>
+                                @if (!_perfil.CNHValida)
+                                {
+                                    <MudChip T="string" Color="Color.Error" Size="Size.Small" Variant="Variant.Filled">
+                                        CNH Vencida
+                                    </MudChip>
+                                }
+                            </MudStack>
+                        </div>
+                    </MudStack>
+
+                    <MudDivider Class="my-3" />
+
+                    <MudGrid Spacing="2">
+                        <MudItem xs="6">
+                            <MudText Typo="Typo.caption" Style="color: #5f6368;">Validade CNH</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">
+                                @_perfil.ValidadeCNH.ToString("dd/MM/yyyy")
+                            </MudText>
+                        </MudItem>
+                        <MudItem xs="6">
+                            <MudText Typo="Typo.caption" Style="color: #5f6368;">Pontos acumulados</MudText>
+                            <MudText Typo="Typo.body2" Style="@PontosStyle">
+                                @_perfil.PontosAcumulados pts
+                            </MudText>
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudText Typo="Typo.caption" Style="color: #5f6368;">E-mail</MudText>
+                            <MudText Typo="Typo.body2">@_perfil.Email</MudText>
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudText Typo="Typo.caption" Style="color: #5f6368;">Telefone</MudText>
+                            <MudText Typo="Typo.body2">@_perfil.Telefone</MudText>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+            </MudItem>
+
+            @* — Score — *@
+            <MudItem xs="12" md="7">
+                <MudPaper Elevation="1" Class="pa-4" Style="border-radius: 16px; height: 100%;">
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 700; margin-bottom: 12px;">
+                        <MudIcon Icon="@Icons.Material.Rounded.Leaderboard" Class="mr-1" Style="vertical-align: middle;" />
+                        Meu Score
+                    </MudText>
+
+                    @if (_score != null)
+                    {
+                        <MudGrid Spacing="2">
+                            <MudItem xs="4">
+                                <div style="text-align: center; padding: 12px; border-radius: 12px; background: rgba(26,115,232,0.06);">
+                            <MudText Typo="Typo.h5" Style="font-weight: 800; color: #1a73e8;">
+                                        @_score.ScoreMedio.ToString("F1")
+                                    </MudText>
+                                    <MudText Typo="Typo.caption" Style="color: #5f6368;">Score Médio</MudText>
+                                </div>
+                            </MudItem>
+                            <MudItem xs="4">
+                                <div style="text-align: center; padding: 12px; border-radius: 12px; background: rgba(56,142,60,0.06);">
+                                    <MudText Typo="Typo.h5" Style="font-weight: 800; color: #388e3c;">
+                                        @_score.MelhorScore.ToString("F1")
+                                    </MudText>
+                                    <MudText Typo="Typo.caption" Style="color: #5f6368;">Melhor</MudText>
+                                </div>
+                            </MudItem>
+                            <MudItem xs="4">
+                                <div style="text-align: center; padding: 12px; border-radius: 12px; background: rgba(211,47,47,0.06);">
+                                    <MudText Typo="Typo.h5" Style="font-weight: 800; color: #d32f2f;">
+                                        @_score.PiorScore.ToString("F1")
+                                    </MudText>
+                                    <MudText Typo="Typo.caption" Style="color: #5f6368;">Pior</MudText>
+                                </div>
+                            </MudItem>
+                        </MudGrid>
+
+                        <MudText Typo="Typo.caption" Style="color: #5f6368; margin-top: 12px; display: block;">
+                            @_score.TotalViagens viagens avaliadas
+                        </MudText>
+                    }
+                    else
+                    {
+                        <div style="text-align: center; padding: 24px; color: #5f6368;">
+                            <MudIcon Icon="@Icons.Material.Rounded.TrendingUp" Style="font-size: 2.5rem; opacity: 0.3;" />
+                            <MudText Typo="Typo.body2" Class="mt-2">Nenhuma viagem avaliada ainda</MudText>
+                        </div>
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+    else if (!_loading)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-4">
+            Perfil de motorista não vinculado a este usuário. Contate o administrador.
+        </MudAlert>
+    }
+
+    @* — Minhas Viagens — *@
+    <MudPaper Elevation="1" Class="pa-4 mb-4" Style="border-radius: 16px;">
+        <MudText Typo="Typo.subtitle1" Style="font-weight: 700; margin-bottom: 12px;">
+            <MudIcon Icon="@Icons.Material.Rounded.Route" Class="mr-1" Style="vertical-align: middle; color: #1a73e8;" />
+            Minhas Viagens
+        </MudText>
+
+        @if (_viagens.Count == 0 && !_loading)
+        {
+            <div style="text-align: center; padding: 24px; color: #5f6368;">
+                <MudIcon Icon="@Icons.Material.Rounded.Route" Style="font-size: 2.5rem; opacity: 0.3;" />
+                <MudText Typo="Typo.body2" Class="mt-2">Nenhuma viagem registrada</MudText>
+            </div>
+        }
+        else
+        {
+            <MudTable Items="_viagens" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" Style="border-radius: 12px;" Elevation="0">
+                <HeaderContent>
+                    <MudTh>Origem é Destino</MudTh>
+                    <MudTh>Data</MudTh>
+                    <MudTh>Distância</MudTh>
+                    <MudTh>Status</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>
+                        <MudText Typo="Typo.body2" Style="font-weight: 600;">@context.Origem</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #5f6368;">â†’ @context.Destino</MudText>
+                    </MudTd>
+                    <MudTd>
+                        <MudText Typo="Typo.body2">@context.DataSaida.ToString("dd/MM/yy")</MudText>
+                        @if (context.DataChegada.HasValue)
+                        {
+                            <MudText Typo="Typo.caption" Style="color: #5f6368;">
+                                até @context.DataChegada.Value.ToString("dd/MM/yy")
+                            </MudText>
+                        }
+                    </MudTd>
+                    <MudTd>
+                        @if (context.DistanciaPercorrida.HasValue)
+                        {
+                            <MudText Typo="Typo.body2">@context.DistanciaPercorrida km</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Style="color: #9e9e9e;">—</MudText>
+                        }
+                    </MudTd>
+                    <MudTd>
+                        <MudChip T="string" Color="@StatusViagemColor(context.Status)" Size="Size.Small" Variant="Variant.Filled">
+                            @context.Status
+                        </MudChip>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </MudPaper>
+
+    @* — Minhas Multas — *@
+    <MudPaper Elevation="1" Class="pa-4" Style="border-radius: 16px;">
+        <MudText Typo="Typo.subtitle1" Style="font-weight: 700; margin-bottom: 12px;">
+            <MudIcon Icon="@Icons.Material.Rounded.Receipt" Class="mr-1" Style="vertical-align: middle; color: #d32f2f;" />
+            Minhas Multas
+        </MudText>
+
+        @if (_multas.Count == 0 && !_loading)
+        {
+            <div style="text-align: center; padding: 24px; color: #5f6368;">
+                <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" Style="font-size: 2.5rem; color: #388e3c; opacity: 0.6;" />
+                <MudText Typo="Typo.body2" Class="mt-2">Nenhuma multa registrada</MudText>
+            </div>
+        }
+        else
+        {
+            <MudTable Items="_multas" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" Style="border-radius: 12px;" Elevation="0">
+                <HeaderContent>
+                    <MudTh>Descrição</MudTh>
+                    <MudTh>Data</MudTh>
+                    <MudTh>Valor</MudTh>
+                    <MudTh>Pontos</MudTh>
+                    <MudTh>Situação</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>
+                        <MudText Typo="Typo.body2">@context.Descricao</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #5f6368;">@context.Local</MudText>
+                    </MudTd>
+                    <MudTd>@context.DataOcorrencia.ToString("dd/MM/yyyy")</MudTd>
+                    <MudTd Style="color: #d32f2f; font-weight: 600;">R$ @context.Valor.ToString("N2")</MudTd>
+                    <MudTd>
+                        <MudChip T="string" Color="@(context.Pontos >= 5 ? Color.Error : Color.Warning)" Size="Size.Small" Variant="Variant.Filled">
+                            @context.Pontos pts
+                        </MudChip>
+                    </MudTd>
+                    <MudTd>
+                        <MudChip T="string" Color="@(context.Paga ? Color.Success : Color.Error)" Size="Size.Small" Variant="Variant.Filled">
+                            @(context.Paga ? "Paga" : "Pendente")
+                        </MudChip>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </MudPaper>
+
+</MudContainer>
+
+@code {
+    private bool _loading = true;
+    private MotoristaResponseDto? _perfil;
+    private ScoreMotoristaDto? _score;
+    private List<ViagemResponseDto> _viagens = [];
+    private List<MultaResponseDto> _multas = [];
+
+    protected override async Task OnInitializedAsync() {
+        _loading = true;
+        try {
+            var tasks = new Task[] {
+                CarregarPerfilAsync(),
+                CarregarViagensAsync(),
+                CarregarMultasAsync()
+            };
+            await Task.WhenAll(tasks);
+
+            // Score depende do perfil (usa MotoristaId)
+            if (_perfil != null)
+                await CarregarScoreAsync();
+        }
+        finally {
+            _loading = false;
+        }
+    }
+
+    private async Task CarregarPerfilAsync() {
+        _perfil = await MotoristaService.GetMeuPerfilAsync();
+    }
+
+    private async Task CarregarViagensAsync() {
+        _viagens = await MotoristaService.GetMinhasViagensAsync();
+    }
+
+    private async Task CarregarMultasAsync() {
+        _multas = await MotoristaService.GetMinhasMultasAsync();
+    }
+
+    private async Task CarregarScoreAsync() {
+        _score = await MotoristaService.GetMeuScoreAsync();
+    }
+
+    private string PontosStyle =>
+        $"font-weight: 600; color: {(_perfil?.PontosAcumulados > 10 ? "#d32f2f" : "#388e3c")};";
+
+    private static Color StatusViagemColor(StatusViagem status) => status switch {
+        StatusViagem.EmAndamento => Color.Primary,
+        StatusViagem.Finalizada  => Color.Success,
+        StatusViagem.Cancelada   => Color.Error,
+        _                        => Color.Default
+    };
+}

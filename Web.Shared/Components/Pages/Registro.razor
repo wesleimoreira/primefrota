@@ -1,0 +1,217 @@
+@page "/registro"
+@layout MinimalLayout
+@inject IEmpresaApiService EmpresaService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@using Application.DTOs.Empresas
+@using Web.Shared.Services.Api
+
+<div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1a73e8 0%, #4a9af5 50%, #8ab4f8 100%); padding: 16px;">
+    <MudPaper Elevation="0" Class="pa-8" Style="border-radius: 28px; max-width: 520px; width: 100%; background: rgba(255,255,255,0.97); backdrop-filter: blur(20px);">
+
+        <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="mb-6">
+            <MudImage Src="_content/Web.Shared/icon-primefrota.png" Alt="" Height="64" />
+            <MudText Typo="Typo.h5" Align="Align.Center" Style="font-weight: 800; letter-spacing: -0.5px; color: #202124;">
+                Criar sua conta
+            </MudText>
+            <MudText Typo="Typo.body2" Align="Align.Center" Style="color: #5f6368;">
+                Cadastre sua empresa e comece grátis
+            </MudText>
+        </MudStack>
+
+        <EditForm Model="_model" OnValidSubmit="HandleRegistrar">
+
+            <MudText Typo="Typo.overline" Style="color: #5f6368; font-weight: 600;">Dados da Empresa</MudText>
+            <MudTextField @bind-Value="_model.Nome" Label="Razão Social" Required="true"
+                          RequiredError="Razão Social é obrigatória"
+                          Variant="Variant.Outlined" Class="mb-3"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Business" />
+            <MudTextField @bind-Value="_model.NomeFantasia" Label="Nome Fantasia" Required="true"
+                          RequiredError="Nome Fantasia é obrigatório"
+                          Variant="Variant.Outlined" Class="mb-3" />
+            <MudTextField @bind-Value="_model.CNPJ"
+                          @bind-Value:after="@(() => _cnpjInvalido = false)"
+                          Label="CNPJ" Required="true" RequiredError="CNPJ é obrigatório"
+                          Mask="@(new PatternMask("00.000.000/0000-00"))"
+                          Variant="Variant.Outlined" Class="mb-3"
+                          Error="@_cnpjInvalido" ErrorText="CNPJ inválido."
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Badge" />
+            <MudTextField @bind-Value="_model.Email" Label="Email da Empresa" InputType="InputType.Email"
+                          Required="true" RequiredError="E-mail é obrigatório"
+                          Variant="Variant.Outlined" Class="mb-5"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Email" />
+
+            <MudText Typo="Typo.overline" Style="color: #5f6368; font-weight: 600;">Administrador</MudText>
+            <MudTextField @bind-Value="_model.AdminNome" Label="Seu Nome" Required="true"
+                          RequiredError="Nome do administrador é obrigatório"
+                          Variant="Variant.Outlined" Class="mb-3"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Person" />
+            <MudTextField @bind-Value="_model.AdminSenha" Label="Senha" Required="true"
+                          RequiredError="Senha é obrigatória"
+                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                          Variant="Variant.Outlined" Class="mb-3"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@(_showPassword ? Icons.Material.Rounded.VisibilityOff : Icons.Material.Rounded.Visibility)"
+                          OnAdornmentClick="@(() => _showPassword = !_showPassword)" />
+            <MudTextField @bind-Value="_confirmarSenha" Label="Confirmar Senha" Required="true"
+                          RequiredError="Confirmação de senha é obrigatória"
+                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                          Variant="Variant.Outlined" Class="mb-5"
+                          Error="@_senhasNaoBatem" ErrorText="As senhas não coincidem" />
+
+            @* ── Seleção de plano ── *@
+            <MudText Typo="Typo.overline" Style="color: #5f6368; font-weight: 600;">Plano</MudText>
+            <MudGrid Spacing="2" Class="mb-4 mt-1">
+                @foreach (var p in _planos)
+                {
+                    bool selecionado = _planoSelecionado == p.Slug;
+                    <MudItem xs="6">
+                        <div @onclick="@(() => _planoSelecionado = p.Slug)"
+                             style="border: 2px solid @(selecionado ? "#1a73e8" : "rgba(0,0,0,0.12)");
+                                    border-radius: 12px; padding: 12px; cursor: pointer;
+                                    background: @(selecionado ? "rgba(26,115,232,0.06)" : "white");
+                                    transition: all .15s;">
+                            <MudText Typo="Typo.body2" Style="@($"font-weight: 700; color: {(selecionado ? "#1a73e8" : "#202124")};")">
+                                @p.Nome
+                            </MudText>
+                            <MudText Typo="Typo.caption" Style="color: #5f6368;">
+                                @(p.Preco == 0 ? "Grátis · 30 dias" : $"R$ {p.Preco}/mês")
+                            </MudText>
+                        </div>
+                    </MudItem>
+                }
+            </MudGrid>
+
+            @* ── Aceite dos termos ── *@
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0" Class="mb-4">
+                <MudCheckBox @bind-Value="_termosAceitos" Color="Color.Primary" Size="Size.Small" />
+                <MudText Typo="Typo.body2" Style="color: #3c4043;">
+                    Li e aceito os
+                    <MudLink OnClick="AbrirTermos" Style="font-weight: 600; cursor: pointer;">Termos de Uso e Política de Privacidade</MudLink>
+                </MudText>
+            </MudStack>
+
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                       FullWidth="true" Disabled="@(_loading || !_termosAceitos)"
+                       Style="border-radius: 14px; padding: 14px; font-size: 1rem; font-weight: 600; text-transform: none; box-shadow: 0 4px 12px rgba(26,115,232,0.3);">
+                @if (_loading)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" Color="Color.Surface" />
+                    <span>Criando conta...</span>
+                }
+                else
+                {
+                    <span>Criar conta</span>
+                }
+            </MudButton>
+        </EditForm>
+
+        <MudDivider Class="my-4" />
+        <MudText Typo="Typo.body2" Align="Align.Center" Style="color: #5f6368;">
+            Já tem uma conta?
+            <MudLink Href="/login" Style="font-weight: 600;">Entrar</MudLink>
+        </MudText>
+    </MudPaper>
+</div>
+
+@code {
+    private record PlanoOpcao(string Slug, string Nome, decimal Preco);
+
+    private readonly List<PlanoOpcao> _planos =
+    [
+        new("Trial",        "Avaliação",    0m),
+        new("Essencial",    "Essencial",    79m),
+        new("Profissional", "Profissional", 149m),
+        new("Empresarial",  "Empresarial",  279m),
+    ];
+
+    private readonly RegistroModel _model = new();
+    private string _confirmarSenha = string.Empty;
+    private bool _loading;
+    private bool _showPassword;
+    private bool _senhasNaoBatem;
+    private bool _cnpjInvalido;
+    private bool _termosAceitos;
+    private string _planoSelecionado = "Trial";
+
+    private Task AbrirTermos()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true };
+        return DialogService.ShowAsync<TermosDialog>("Termos de Uso", options);
+    }
+
+    private async Task HandleRegistrar()
+    {
+        _senhasNaoBatem = _model.AdminSenha != _confirmarSenha;
+        _cnpjInvalido = !ValidarCnpj(_model.CNPJ);
+        if (_senhasNaoBatem || _cnpjInvalido) return;
+        if (_loading) return;
+
+        _loading = true;
+        StateHasChanged();
+
+        try
+        {
+            string cnpjDigitos = new string(_model.CNPJ.Where(char.IsDigit).ToArray());
+
+            var dto = new CadastrarEmpresaDto(
+                _model.Nome, _model.NomeFantasia, cnpjDigitos,
+                _model.Email, _model.AdminNome, _model.AdminSenha);
+
+            var r = await EmpresaService.RegistrarAsync(dto);
+            if (!r.Success)
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+                return;
+            }
+
+            var plano = _planos.First(p => p.Slug == _planoSelecionado);
+
+            if (plano.Preco > 0)
+            {
+                // Plano pago → redirecionar para tela de pagamento PIX
+                string url = $"/pagamento-pix?plano={Uri.EscapeDataString(plano.Slug)}&cnpj={cnpjDigitos}";
+                Navigation.NavigateTo(url);
+            }
+            else
+            {
+                // Trial → login direto
+                Snackbar.Add("Empresa cadastrada! Faça login para começar.", Severity.Success);
+                Navigation.NavigateTo("/login");
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static bool ValidarCnpj(string cnpj)
+    {
+        var digits = new string(cnpj.Where(char.IsDigit).ToArray());
+        if (digits.Length != 14) return false;
+        if (digits.Distinct().Count() == 1) return false;
+
+        static int Calc(string d, int[] weights) =>
+            d.Select((c, i) => (c - '0') * weights[i]).Sum();
+        static int Remainder(int sum) { var r = sum % 11; return r < 2 ? 0 : 11 - r; }
+
+        int[] w1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+        int[] w2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+
+        var d1 = Remainder(Calc(digits[..12], w1));
+        var d2 = Remainder(Calc(digits[..13], w2));
+        return digits[12] - '0' == d1 && digits[13] - '0' == d2;
+    }
+
+    private class RegistroModel
+    {
+        public string Nome { get; set; } = string.Empty;
+        public string NomeFantasia { get; set; } = string.Empty;
+        public string CNPJ { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string AdminNome { get; set; } = string.Empty;
+        public string AdminSenha { get; set; } = string.Empty;
+    }
+}

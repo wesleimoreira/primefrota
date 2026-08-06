@@ -1,0 +1,237 @@
+@page "/checklists/novo"
+@attribute [Authorize]
+@inject IChecklistApiService ChecklistService
+@inject IVeiculoApiService VeículoService
+@inject IMotoristaApiService MotoristaService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageHeader Title="Nova Inspeção" BreadcrumbItems="_breadcrumbs" />
+
+<MudCard Elevation="0" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+    <MudCardContent>
+        <MudForm @ref="_form">
+            <MudGrid Spacing="3">
+                <MudItem xs="12" sm="6">
+                    <MudSelect @bind-Value="_model.VeiculoId" Label="Veículo" Required="true"
+                               RequiredError="Veículo é obrigatório" Variant="Variant.Outlined" T="Guid?">
+                        @foreach (var v in _veiculos)
+                        {
+                            <MudSelectItem Value="@((Guid?)v.Id)">@v.Placa - @v.Modelo</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudSelect @bind-Value="_model.MotoristaId" Label="Motorista" Required="true"
+                               RequiredError="Motorista é obrigatório" Variant="Variant.Outlined" T="Guid?">
+                        @foreach (var m in _motoristas)
+                        {
+                            <MudSelectItem Value="@((Guid?)m.Id)">@m.Nome</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudSelect @bind-Value="_model.Tipo" Label="Tipo" Required="true"
+                               Variant="Variant.Outlined" T="TipoChecklist">
+                        @foreach (var tipo in Enum.GetValues<TipoChecklist>())
+                        {
+                            <MudSelectItem Value="tipo">@tipo</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="_model.DataInspecao" Label="Data da Inspeção" Required="true"
+                                   Variant="Variant.Outlined" DateFormat="dd/MM/yyyy" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_model.Observacoes" Label="Observações Gerais"
+                                  Variant="Variant.Outlined" Lines="2" />
+                </MudItem>
+
+                @* ── Itens do Checklist ── *@
+                <MudItem xs="12">
+                    <MudText Typo="Typo.h6" Class="mb-2">Itens do Checklist</MudText>
+
+                    @* Campo para adicionar novo item *@
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+                        <MudTextField @bind-Value="_novoItem" Label="Descreva o item a verificar..."
+                                      Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      Style="flex: 1;" @onkeydown="OnKeyDown" />
+                        <MudIconButton Icon="@Icons.Material.Rounded.AddCircle" Color="Color.Primary"
+                                       Size="Size.Medium"
+                                       OnClick="AdicionarItem"
+                                       Disabled="@string.IsNullOrWhiteSpace(_novoItem)"
+                                       title="Adicionar item" />
+                    </MudStack>
+
+                    @* Sugestoes rapidas *@
+                    <MudText Typo="Typo.caption" Style="opacity: 0.6;" Class="mb-1">Sugestões rápidas:</MudText>
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mb-3">
+                        @foreach (var s in _sugestoes.Where(s => !_model.Itens.Any(i => i.Equals(s, StringComparison.OrdinalIgnoreCase))))
+                        {
+                            <MudChip T="string" Size="Size.Small" OnClick="@(() => AdicionarSugestao(s))"
+                                     Style="cursor: pointer; border-radius: 10px;" Variant="Variant.Outlined"
+                                     Color="Color.Primary">
+                                + @s
+                            </MudChip>
+                        }
+                    </MudStack>
+
+                    @* Lista de itens adicionados *@
+                    @if (_model.Itens.Any())
+                    {
+                        <MudPaper Elevation="0" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 14px; overflow: hidden;">
+                            @foreach (var (item, idx) in _model.Itens.Select((i, idx) => (i, idx)))
+                            {
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween"
+                                          Class="px-3 py-2" Style="@(idx > 0 ? "border-top: 1px solid var(--mud-palette-lines-default);" : "")">
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                        <MudIcon Icon="@Icons.Material.Rounded.RadioButtonUnchecked"
+                                                 Size="Size.Small" Style="opacity: 0.35;" />
+                                        <MudText Typo="Typo.body2">@item</MudText>
+                                    </MudStack>
+                                    <MudIconButton Icon="@Icons.Material.Rounded.Close" Size="Size.Small"
+                                                   Color="Color.Error" OnClick="@(() => RemoverItem(idx))"
+                                                   title="Remover item" />
+                                </MudStack>
+                            }
+                        </MudPaper>
+                        <MudText Typo="Typo.caption" Class="mt-1" Style="opacity: 0.55;">
+                            @_model.Itens.Count @(_model.Itens.Count == 1 ? "item" : "itens") — todos iniciam desmarcados
+                        </MudText>
+                    }
+                    else
+                    {
+                        <MudPaper Elevation="0" Class="pa-4 d-flex flex-column align-center"
+                                  Style="border: 1px dashed var(--mud-palette-lines-default); border-radius: 14px; opacity: 0.6;">
+                            <MudIcon Icon="@Icons.Material.Rounded.PlaylistAdd" Size="Size.Large" />
+                            <MudText Typo="Typo.body2" Class="mt-1">
+                                Adicione pelo menos um item ao checklist
+                            </MudText>
+                        </MudPaper>
+                    }
+                </MudItem>
+
+                <MudItem xs="12" Class="d-flex gap-2">
+                    <MudButton ButtonType="ButtonType.Button" OnClick="HandleSubmit" Variant="Variant.Filled" Color="Color.Primary"
+                               Disabled="@(_saving || !_model.Itens.Any())"
+                               Style="border-radius: 14px; text-transform: none;">
+                        @(_saving ? "Salvando..." : "Criar Checklist")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Href="/checklists"
+                               Style="border-radius: 14px; text-transform: none;">Cancelar</MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+    </MudCardContent>
+</MudCard>
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Checklists", "/checklists"),
+        new BreadcrumbItem("Nova Inspeção", null, disabled: true)
+    ];
+
+    private MudForm _form = default!;
+    private bool _saving;
+    private string _novoItem = string.Empty;
+    private FormModel _model = new();
+    private List<VeiculoResponseDto> _veiculos = [];
+    private List<MotoristaResponseDto> _motoristas = [];
+
+    private static readonly List<string> _sugestoes =
+    [
+        "Freios", "Pneus", "Luzes", "Óleo", "Água do Radiador",
+        "Documentos", "Extintor", "Triângulo", "Macaco", "Cinto de Segurança"
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _veiculos = await VeículoService.GetAllAsync();
+            _motoristas = await MotoristaService.GetAllAsync();
+        }
+        catch { Snackbar.Add("Erro ao carregar dados", Severity.Error); }
+    }
+
+    private void AdicionarItem()
+    {
+        var texto = _novoItem.Trim();
+        if (string.IsNullOrEmpty(texto)) return;
+        if (_model.Itens.Any(i => i.Equals(texto, StringComparison.OrdinalIgnoreCase)))
+        {
+            Snackbar.Add("Item já adicionado.", Severity.Warning);
+            return;
+        }
+        _model.Itens.Add(texto);
+        _novoItem = string.Empty;
+    }
+
+    private void AdicionarSugestao(string sugestao)
+    {
+        if (!_model.Itens.Any(i => i.Equals(sugestao, StringComparison.OrdinalIgnoreCase)))
+            _model.Itens.Add(sugestao);
+    }
+
+    private void RemoverItem(int idx) => _model.Itens.RemoveAt(idx);
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") AdicionarItem();
+    }
+
+    private async Task HandleSubmit()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid) return;
+        
+
+        if (!_model.Itens.Any())
+        {
+            Snackbar.Add("Adicione pelo menos um item ao checklist.", Severity.Warning);
+            return;
+        }
+        _saving = true;
+        try
+        {
+            var respostas = _model.Itens.Select(descricao => new CreateChecklistRespostaDto(descricao)).ToList();
+
+
+            if (_model.DataInspecao is null)
+            {
+                Snackbar.Add("Informe a data da inspeção.", Severity.Warning);
+                return;
+            }
+
+            var dto = new CreateChecklistDto(
+                _model.VeiculoId!.Value,
+                _model.MotoristaId!.Value,
+                null,
+                _model.Tipo,
+                _model.DataInspecao.Value,
+                _model.Observacoes,
+                respostas);
+
+            var r = await ChecklistService.CreateAsync(dto);
+            if (r.Success)
+            {
+                Snackbar.Add("Checklist criado", Severity.Success);
+                Navigation.NavigateTo("/checklists");
+            }
+            else Snackbar.Add(r.Error!, Severity.Error);
+        }
+        finally { _saving = false; }
+    }
+
+    private class FormModel
+    {
+        public Guid? VeiculoId { get; set; }
+        public Guid? MotoristaId { get; set; }
+        public TipoChecklist Tipo { get; set; } = TipoChecklist.Saida;
+        public DateTime? DataInspecao { get; set; } = DateTime.Today;
+        public string? Observacoes { get; set; }
+        public List<string> Itens { get; set; } = [];
+    }
+}

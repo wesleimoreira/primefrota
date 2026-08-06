@@ -1,0 +1,179 @@
+﻿@page "/alertas"
+@attribute [Authorize]
+@inject IAlertaApiService AlertaService
+@inject ISnackbar Snackbar
+
+<PageHeader Title="Alertas" BreadcrumbItems="_breadcrumbs">
+    <Actions>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Style="flex-wrap: wrap;">
+            <MudButtonGroup Variant="Variant.Outlined" Style="border-radius: 14px;">
+                <MudButton Color="@(_showAll ? Color.Default : Color.Primary)" OnClick="@(() => { _showAll = false; _ = LoadData(); })" Style="border-radius: 14px 0 0 14px; text-transform: none;">
+                    Pendentes
+                </MudButton>
+                <MudButton Color="@(_showAll ? Color.Primary : Color.Default)" OnClick="@(() => { _showAll = true; _ = LoadData(); })" Style="border-radius: 0 14px 14px 0; text-transform: none;">
+                    Todos
+                </MudButton>
+            </MudButtonGroup>
+            @if (_items.Any(a => !a.Lido))
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.DoneAll" OnClick="MarcarTodosLidos" Style="border-radius: 14px; text-transform: none;">
+                    Marcar Todos como Lidos
+                </MudButton>
+            }
+        </MudStack>
+    </Actions>
+</PageHeader>
+
+@if (_loading)
+{
+    <MudStack Spacing="2">
+        @for (var i = 0; i < 3; i++)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="80px"  Style="border-radius: 14px;" />
+        }
+    </MudStack>
+}
+else if (!_items.Any())
+{
+    <MudCard Elevation="0" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+        <MudCardContent Class="d-flex flex-column align-center pa-8">
+            <MudIcon Icon="@Icons.Material.Rounded.NotificationsNone" Size="Size.Large" Style="opacity: 0.3;" />
+            <MudText Typo="Typo.body1" Class="mt-2" Style="opacity: 0.5;">Nenhum alerta encontrado</MudText>
+        </MudCardContent>
+    </MudCard>
+}
+else
+{
+    <MudStack Spacing="2">
+        @foreach (var alerta in _items)
+        {
+            <MudCard Elevation="0" Class="@(alerta.Lido ? "" : "mud-border-primary")" Style="@($"border: 1px solid var(--mud-palette-lines-default); border-radius: 14px; {(!alerta.Lido ? "border-left: 4px solid var(--mud-palette-primary);" : "")}")">
+                <MudCardContent Class="d-flex align-center gap-3 py-3" Style="min-width: 0; overflow: hidden;">
+                    <MudAvatar Size="Size.Medium" Style="@($"background: {GetGravityBg(alerta.Gravidade)}; border-radius: 12px; flex-shrink: 0;")">
+                        <MudIcon Icon="@GetGravityIcon(alerta.Gravidade)" Style="@($"color: {GetGravityColor(alerta.Gravidade)};")" />
+                    </MudAvatar>
+                    <MudStack Spacing="0" Style="flex: 1; min-width: 0;">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="flex-wrap: wrap;">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Style="border-radius: 10px;" Color="@GetGravityChipColor(alerta.Gravidade)">
+                                @alerta.Tipo
+                            </MudChip>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Style="border-radius: 10px;" Color="@GetGravityChipColor(alerta.Gravidade)">
+                                @alerta.Gravidade
+                            </MudChip>
+                        </MudStack>
+                        <MudText Typo="Typo.body2" Class="mt-1" Style="word-break: break-word;">@alerta.Mensagem</MudText>
+                        <MudText Typo="Typo.caption" Style="opacity: 0.5;">@alerta.CreatedAt.ToString("dd/MM/yyyy HH:mm")</MudText>
+                    </MudStack>
+                    @if (!alerta.Lido)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Rounded.Done" Size="Size.Small" Color="Color.Primary" OnClick="@(() => MarcarLido(alerta.Id))" title="Marcar como lido" />
+                    }
+                    else
+                    {
+                        <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" Size="Size.Small" Style="opacity: 0.3;" />
+                    }
+                </MudCardContent>
+            </MudCard>
+        }
+    </MudStack>
+}
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Alertas", null, disabled: true)
+    ];
+
+    private List<AlertaResponseDto> _items = [];
+    private bool _loading = true;
+    private bool _showAll;
+
+    protected override async Task OnInitializedAsync() => await LoadData();
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        try
+        {
+            _items = _showAll
+                ? await AlertaService.GetAllAsync()
+                : await AlertaService.GetPendentesAsync();
+        }
+        catch
+        {
+            Snackbar.Add("Erro ao carregar alertas", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task MarcarLido(Guid id)
+    {
+        var r = await AlertaService.MarcarComoLidoAsync(id);
+        if (r.Success)
+        {
+            var item = _items.FirstOrDefault(a => a.Id == id);
+            if (item != null)
+                _items[_items.IndexOf(item)] = item with { Lido = true };
+            Snackbar.Add("Alerta marcado como lido", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(r.Error!, Severity.Error);
+        }
+    }
+
+    private async Task MarcarTodosLidos()
+    {
+        var r = await AlertaService.MarcarTodosComoLidosAsync();
+        if (r.Success)
+        {
+            Snackbar.Add("Todos os alertas marcados como lidos", Severity.Success);
+            await LoadData();
+        }
+        else
+        {
+            Snackbar.Add(r.Error!, Severity.Error);
+        }
+    }
+
+    private static string GetGravityIcon(string gravidade) => gravidade switch
+    {
+        "Critico" => Icons.Material.Rounded.Error,
+        "Atencao" => Icons.Material.Rounded.Warning,
+        _ => Icons.Material.Rounded.Info
+    };
+
+    private static string GetGravityColor(string gravidade) => gravidade switch
+    {
+        "Critico" => "var(--mud-palette-error)",
+        "Atencao" => "var(--mud-palette-warning)",
+        _ => "var(--mud-palette-info)"
+    };
+
+    private static string GetGravityBg(string gravidade) => gravidade switch
+    {
+        "Critico" => "rgba(244, 67, 54, 0.12)",
+        "Atencao" => "rgba(255, 152, 0, 0.12)",
+        _ => "rgba(33, 150, 243, 0.12)"
+    };
+
+    private static Color GetGravityChipColor(string gravidade) => gravidade switch
+    {
+        "Critico" => Color.Error,
+        "Atencao" => Color.Warning,
+        _ => Color.Info
+    };
+
+    private static Color GetTipoColor(string tipo) => tipo switch
+    {
+        "DocumentoVencendo" => Color.Warning,
+        "ManutencaoVencida" => Color.Error,
+        "PneuDesgastado" => Color.Error,
+        "CNHVencendo" => Color.Warning,
+        _ => Color.Default
+    };
+}

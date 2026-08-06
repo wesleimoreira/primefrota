@@ -1,0 +1,364 @@
+﻿@page "/rastreamento"
+@attribute [Authorize(Roles = "Admin,Administrativo")]
+@using Application.DTOs.External
+@using Domain.Enums
+@inject IRastreamentoApiService RastreamentoService
+@inject IViagemApiService ViagemService
+@inject IGeocodingApiService GeocodingService
+@inject IClimaApiService ClimaService
+@inject IIntegracaoConfigApiService IntegracaoConfigService
+@inject ISnackbar Snackbar
+
+<PageTitle>Rastreamento</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="pa-4">
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+    }
+
+    <PageHeader Title="Rastreamento" BreadcrumbItems="_breadcrumbs">
+        <Actions>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Refresh" OnClick="CarregarAsync" Disabled="_loading" Style="border-radius: 14px; text-transform: none;">
+                Atualizar
+            </MudButton>
+        </Actions>
+    </PageHeader>
+
+    @* Widget de Clima (expandÃ­vel ao clicar no Ã­cone â˜€) *@
+    <MudPaper Elevation="1" Class="pa-4 mb-4" Style="border-radius: 16px;">
+        <MudText Typo="Typo.subtitle1" Style="font-weight: 700; margin-bottom: 12px;">
+            <MudIcon Icon="@Icons.Material.Rounded.LocationOn" Class="mr-1" Style="vertical-align: middle; color: #1a73e8;" />
+            Posições Atuais dos Veículos
+        </MudText>
+
+        @if (_posicoes.Count == 0 && !_loading)
+        {
+            <div style="text-align: center; padding: 32px; color: #9e9e9e;">
+                <MudIcon Icon="@Icons.Material.Rounded.LocationOff" Style="font-size: 3rem; opacity: 0.3;" />
+                <MudText Typo="Typo.body2" Class="mt-2">Nenhum veículo com posição GPS registrada</MudText>
+                    <MudText Typo="Typo.caption" Class="mt-1">
+                    As posições são atualizadas em tempo real durante viagens ativas
+                </MudText>
+            </div>
+        }
+        else
+        {
+            <MudGrid Spacing="3">
+                @foreach (var pos in _posicoes)
+                {
+                    <MudItem xs="12" sm="6" md="4">
+                        <MudPaper Elevation="0" Class="pa-0"
+                                  Style="border-radius: 12px; border: 1px solid var(--mud-palette-divider); overflow: hidden;">
+
+                            @* Corpo do card *@
+                            <div class="pa-3">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                    <MudAvatar Style="background: rgba(26,115,232,0.1); flex-shrink: 0;">
+                                        <MudIcon Icon="@Icons.Material.Rounded.DirectionsCar" Style="color: #1a73e8;" />
+                                    </MudAvatar>
+                                    <div style="flex: 1; min-width: 0;">
+                                        <MudText Typo="Typo.body2" Style="font-weight: 700;">@pos.Placa</MudText>
+                                        <MudText Typo="Typo.caption" Style="color: #5f6368; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                            @pos.Modelo
+                                        </MudText>
+                                    </div>
+                                    <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Center">
+                                        @if (pos.Velocidade.HasValue)
+                                        {
+                                            <MudChip T="string"
+                                                     Color="@(pos.Velocidade > 80 ? Color.Warning : Color.Success)"
+                                                     Size="Size.Small" Variant="Variant.Filled">
+                                                @pos.Velocidade.Value.ToString("F0") km/h
+                                            </MudChip>
+                                        }
+                                        @if (_climaAtivo)
+                                        {
+                                            <MudIconButton Icon="@Icons.Material.Rounded.WbSunny"
+                                                               Size="Size.Small"
+                                                               Color="@(_climas.ContainsKey(pos.VeiculoId) ? Color.Warning : Color.Default)"
+                                                               title="Ver clima no local"
+                                                               OnClick="@(() => ToggleClimaAsync(pos))" />
+                                        }
+                                    </MudStack>
+                                </MudStack>
+
+                                <MudDivider Class="my-2" />
+
+                                <MudStack Spacing="0">
+                                    <MudText Typo="Typo.caption" Style="color: #5f6368;">
+                                        <MudIcon Icon="@Icons.Material.Rounded.MyLocation" Size="Size.Small" Style="vertical-align: middle; margin-right: 2px;" />
+                                        @pos.Latitude.ToString("F6"), @pos.Longitude.ToString("F6")
+                                    </MudText>
+                                    @if (_enderecos.TryGetValue(pos.VeiculoId, out var endereco))
+                                    {
+                                        <MudText Typo="Typo.caption" Style="color: #5f6368; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                            <MudIcon Icon="@Icons.Material.Rounded.Place" Size="Size.Small" Style="vertical-align: middle; margin-right: 2px;" />
+                                            @endereco
+                                        </MudText>
+                                    }
+                                    else if (_geocodingAtivo)
+                                    {
+                                        <MudText Typo="Typo.caption" Style="color: #bdbdbd; font-style: italic;">
+                                            Carregando endereço...
+                                        </MudText>
+                                    }
+                                    <MudText Typo="Typo.caption" Style="color: #9e9e9e;">
+                                        Atualizado: @pos.UltimaAtualizacao.ToString("dd/MM HH:mm")
+                                    </MudText>
+                                </MudStack>
+                            </div>
+
+                            @* Widget de Clima (expandÃ­vel ao clicar no Ã­cone â˜€) *@
+                            @if (_loadingClimaId == pos.VeiculoId)
+                            {
+                                <MudDivider />
+                                <div class="pa-2">
+                                    <MudProgressLinear Indeterminate="true" Color="Color.Warning" />
+                                </div>
+                            }
+                            else if (_climas.TryGetValue(pos.VeiculoId, out var clima) && clima != null)
+                            {
+                                <MudDivider />
+                                <div class="pa-3" style="background: rgba(251,192,45,0.06);">
+                                    <MudText Typo="Typo.caption"
+                                             Style="font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #f57c00; margin-bottom: 6px; display: block;">
+                                        Clima no local
+                                    </MudText>
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+                                        <MudText Typo="Typo.h5" Style="font-weight: 800; color: #f57c00; line-height: 1;">
+                                            @clima.TemperaturaAtual.ToString("F0")°C
+                                        </MudText>
+                                        <div>
+                                            <MudText Typo="Typo.body2" Style="font-weight: 600;">@clima.Descricao</MudText>
+                                            <MudText Typo="Typo.caption" Style="color: #9e9e9e;">
+                                                Vento: @clima.VelocidadeVento.ToString("F0") km/h
+                                            </MudText>
+                                        </div>
+                                    </MudStack>
+                                    @if (clima.ProximosDias.Count > 0)
+                                    {
+                                        <MudDivider Class="mb-1" />
+                                        @foreach (var dia in clima.ProximosDias.Take(3))
+                                        {
+                                            <MudStack Row="true" Justify="Justify.SpaceBetween">
+                                                <MudText Typo="Typo.caption" Style="color: #5f6368; min-width: 36px;">
+                                                    @dia.Data.ToString("ddd", new System.Globalization.CultureInfo("pt-BR"))
+                                                </MudText>
+                                                <MudText Typo="Typo.caption" Style="color: #5f6368; flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                                    @dia.Descricao
+                                                </MudText>
+                                                    <MudText Typo="Typo.caption" Style="font-weight: 600; min-width: 72px; text-align: right;">
+                                                    @dia.TemperaturaMin.ToString("F0")° — @dia.TemperaturaMax.ToString("F0")°
+                                                </MudText>
+                                            </MudStack>
+                                        }
+                                    }
+                                </div>
+                            }
+
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    </MudPaper>
+
+    @* ── Rota de viagem ── *@
+    <MudPaper Elevation="1" Class="pa-4" Style="border-radius: 16px;">
+        <MudText Typo="Typo.subtitle1" Style="font-weight: 700; margin-bottom: 12px;">
+            <MudIcon Icon="@Icons.Material.Rounded.Route" Class="mr-1" Style="vertical-align: middle; color: #388e3c;" />
+            Consultar Rota de Viagem
+        </MudText>
+
+        <MudAutocomplete T="ViagemResponseDto"
+                         Value="_viagemSelecionada"
+                         ValueChanged="OnViagemSelecionadaAsync"
+                         SearchFunc="FiltrarViagensAsync"
+                         ToStringFunc="@(v => FormatarViagem(v))"
+                         Label="Selecionar viagem"
+                         Variant="Variant.Outlined"
+                         Adornment="Adornment.Start"
+                         AdornmentIcon="@Icons.Material.Rounded.Search"
+                         Clearable="true"
+                         ResetValueOnEmptyText="true"
+                         CoerceText="false"
+                         Class="mb-3"
+                         Placeholder="Busque por placa, motorista, origem ou destino..." />
+
+        @if (_loadingRota)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Success" Class="mb-3" />
+        }
+
+        @if (_rota != null)
+        {
+            <MudPaper Elevation="0" Class="pa-3"
+                      Style="border-radius: 12px; background: rgba(56,142,60,0.06); border: 1px solid rgba(56,142,60,0.2);">
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="6">
+                        <MudText Typo="Typo.caption" Style="color: #5f6368;">Origem</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 600;">@_rota.Origem</MudText>
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudText Typo="Typo.caption" Style="color: #5f6368;">Destino</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 600;">@_rota.Destino</MudText>
+                    </MudItem>
+                    @if (_rota.DistanciaGpsKm.HasValue)
+                    {
+                        <MudItem xs="12">
+                            <MudText Typo="Typo.caption" Style="color: #5f6368;">Distância GPS</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">
+                                @_rota.DistanciaGpsKm.Value.ToString("F1") km
+                            </MudText>
+                        </MudItem>
+                    }
+                    <MudItem xs="12">
+                        <MudText Typo="Typo.caption" Style="color: #5f6368;">
+                            @_rota.Pontos.Count ponto(s) GPS registrado(s)
+                        </MudText>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+        }
+        else if (_rotaNaoEncontrada)
+        {
+            <MudAlert Severity="Severity.Warning">Viagem não encontrada ou sem pontos GPS registrados.</MudAlert>
+        }
+    </MudPaper>
+
+</MudContainer>
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Rastreamento", null, disabled: true)
+    ];
+
+    [SupplyParameterFromQuery]
+    private Guid? ViagemId { get; set; }
+
+    private bool _loading = true;
+    private bool _loadingRota;
+    private bool _rotaNaoEncontrada;
+
+    private List<PosicaoVeiculoDto> _posicoes = [];
+    private List<ViagemResponseDto> _viagens = [];
+    private ViagemResponseDto? _viagemSelecionada;
+    private RotaViagemDto? _rota;
+
+    // Geocoding
+    private bool _geocodingAtivo;
+    private Dictionary<Guid, string> _enderecos = new();
+
+    // Clima
+    private bool _climaAtivo;
+    private Dictionary<Guid, PrevisaoClimaDto?> _climas = new();
+    private Guid? _loadingClimaId;
+
+    protected override async Task OnInitializedAsync() {
+        await Task.WhenAll(CarregarAsync(), CarregarViagensAsync(), CarregarConfigIntegracaoAsync());
+
+        if (_geocodingAtivo && _posicoes.Count > 0)
+            _ = EnriquecerEnderecosAsync();
+
+        if (ViagemId.HasValue) {
+            _viagemSelecionada = _viagens.FirstOrDefault(v => v.Id == ViagemId.Value);
+            if (_viagemSelecionada != null)
+                await BuscarRotaAsync();
+        }
+    }
+
+    private async Task CarregarAsync() {
+        _loading = true;
+        try {
+            _posicoes = await RastreamentoService.GetPosicoesTodosVeiculosAsync();
+        }
+        finally {
+            _loading = false;
+        }
+    }
+
+    private async Task CarregarViagensAsync() {
+        _viagens = await ViagemService.GetAllAsync();
+    }
+
+    private async Task CarregarConfigIntegracaoAsync() {
+        var geocodingTask = IntegracaoConfigService.GetByTipoAsync(TipoIntegracao.Geocoding);
+        var climaTask = IntegracaoConfigService.GetByTipoAsync(TipoIntegracao.Clima);
+        await Task.WhenAll(geocodingTask, climaTask);
+        _geocodingAtivo = geocodingTask.Result?.Ativo ?? false;
+        _climaAtivo = climaTask.Result?.Ativo ?? false;
+    }
+
+    // ── Geocoding ─────────────────────────────────────────
+    private async Task EnriquecerEnderecosAsync() {
+        foreach (var pos in _posicoes) {
+            var resultado = await GeocodingService.ReverseGeocodeAsync(pos.Latitude, pos.Longitude);
+            if (resultado != null) {
+                var partes = new[] { resultado.Road, resultado.City ?? resultado.State }
+                    .Where(p => !string.IsNullOrWhiteSpace(p));
+                _enderecos[pos.VeiculoId] = string.Join(", ", partes);
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    // ── Clima ─────────────────────────────────────────
+    private async Task ToggleClimaAsync(PosicaoVeiculoDto pos) {
+        if (_climas.ContainsKey(pos.VeiculoId)) {
+            _climas.Remove(pos.VeiculoId);
+            return;
+        }
+        _loadingClimaId = pos.VeiculoId;
+        StateHasChanged();
+        var resultado = await ClimaService.GetPrevisaoAsync(pos.Latitude, pos.Longitude);
+        _climas[pos.VeiculoId] = resultado;
+        _loadingClimaId = null;
+    }
+
+    // ── Rota ─────────────────────────────────────────
+    private Task<IEnumerable<ViagemResponseDto>> FiltrarViagensAsync(string value, CancellationToken ct) {
+        if (string.IsNullOrWhiteSpace(value))
+            return Task.FromResult<IEnumerable<ViagemResponseDto>>(_viagens);
+
+        var lower = value.ToLowerInvariant();
+        var resultado = _viagens.Where(v =>
+            v.VeiculoPlaca.Contains(lower, StringComparison.OrdinalIgnoreCase) ||
+            v.MotoristaNome.Contains(lower, StringComparison.OrdinalIgnoreCase) ||
+            v.Origem.Contains(lower, StringComparison.OrdinalIgnoreCase) ||
+            v.Destino.Contains(lower, StringComparison.OrdinalIgnoreCase));
+
+        return Task.FromResult(resultado);
+    }
+
+    private async Task OnViagemSelecionadaAsync(ViagemResponseDto? viagem) {
+        _viagemSelecionada = viagem;
+        _rota = null;
+        _rotaNaoEncontrada = false;
+
+        if (viagem != null)
+            await BuscarRotaAsync();
+    }
+
+    private async Task BuscarRotaAsync() {
+        if (_viagemSelecionada == null) return;
+
+        _loadingRota = true;
+        _rota = null;
+        _rotaNaoEncontrada = false;
+        try {
+            _rota = await RastreamentoService.GetRotaViagemAsync(_viagemSelecionada.Id);
+            _rotaNaoEncontrada = _rota == null;
+        }
+        finally {
+            _loadingRota = false;
+        }
+    }
+
+    private static string FormatarViagem(ViagemResponseDto? v) {
+        if (v is null) return string.Empty;
+        return $"[{v.VeiculoPlaca}] {v.MotoristaNome} | {v.Origem} → {v.Destino} ({v.DataSaida:dd/MM/yy})";
+    }
+}

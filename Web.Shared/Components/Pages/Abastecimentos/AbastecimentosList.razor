@@ -1,0 +1,128 @@
+﻿@page "/abastecimentos"
+@attribute [Authorize]
+@inject IAbastecimentoApiService AbastecimentoService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageHeader Title="Abastecimentos" BreadcrumbItems="_breadcrumbs">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   Href="/abastecimentos/novo" Style="border-radius: 14px; text-transform: none;">
+            Novo Abastecimento
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<MudTable Items="_abastecimentos" Loading="_loading" Hover="true" Striped="true" Dense="true" Breakpoint="Breakpoint.Sm"
+          Filter="new Func<AbastecimentoResponseDto, bool>(FilterFunc)">
+    <ToolBarContent>
+        <MudSpacer />
+        <MudTextField @bind-Value="_searchString" Placeholder="Buscar..." Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium"
+                      Class="mt-0" Immediate="true" />
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Data</MudTh>
+        <MudTh>Veículo</MudTh>
+        <MudTh>Motorista</MudTh>
+        <MudTh>Combustível</MudTh>
+        <MudTh>Litros</MudTh>
+        <MudTh>Valor Total</MudTh>
+        <MudTh>Km</MudTh>
+        <MudTh>Consumo (Km/L)</MudTh>
+        <MudTh>Ações</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Data">@context.Data.ToString("dd/MM/yyyy")</MudTd>
+        <MudTd DataLabel="Veículo">@context.VeiculoPlaca</MudTd>
+        <MudTd DataLabel="Motorista">@context.MotoristaNome</MudTd>
+        <MudTd DataLabel="Combustível">@context.TipoCombustivel</MudTd>
+        <MudTd DataLabel="Litros">@context.Litros.ToString("N2")</MudTd>
+        <MudTd DataLabel="Valor Total">@context.ValorTotal.ToString("C")</MudTd>
+        <MudTd DataLabel="Km">@context.QuilometragemAtual.ToString("N0")</MudTd>
+        <MudTd DataLabel="Consumo">@(context.ConsumoMedioKmL?.ToString("N2") ?? "-")</MudTd>
+        <MudTd>
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                           OnClick="@(() => ConfirmDelete(context))" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        @if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            <div class="d-flex flex-column align-center pa-8">
+                <MudIcon Icon="@Icons.Material.Rounded.LocalGasStation" Size="Size.Large" Style="opacity: 0.25;" />
+                <MudText Typo="Typo.body1" Class="mt-2" Style="opacity: 0.5;">Nenhum abastecimento registrado ainda</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add"
+                           Href="/abastecimentos/novo" Class="mt-4" Style="border-radius: 14px; text-transform: none;">
+                    Registrar Abastecimento
+                </MudButton>
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Align="Align.Center" Class="pa-4" Style="opacity: 0.5;">
+                Nenhum resultado para "@_searchString"
+            </MudText>
+        }
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Abastecimentos", null, disabled: true)
+    ];
+
+    private List<AbastecimentoResponseDto> _abastecimentos = [];
+    private bool _loading = true;
+    private string _searchString = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        try
+        {
+            _abastecimentos = await AbastecimentoService.GetAllAsync();
+        }
+        catch
+        {
+            Snackbar.Add("Erro ao carregar abastecimentos.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private bool FilterFunc(AbastecimentoResponseDto a) =>
+        string.IsNullOrWhiteSpace(_searchString)
+        || a.VeiculoPlaca.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+        || a.MotoristaNome.Contains(_searchString, StringComparison.OrdinalIgnoreCase);
+
+    private async Task ConfirmDelete(AbastecimentoResponseDto abastecimento)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Confirmar Exclusão",
+            $"Deseja excluir o abastecimento de {abastecimento.VeiculoPlaca} em {abastecimento.Data:dd/MM/yyyy}?",
+            yesText: "Excluir", cancelText: "Cancelar");
+
+        if (result == true)
+        {
+            var r = await AbastecimentoService.DeleteAsync(abastecimento.Id);
+            if (r.Success)
+            {
+                Snackbar.Add("Abastecimento excluído.", Severity.Success);
+                await LoadData();
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+    }
+}

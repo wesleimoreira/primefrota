@@ -1,0 +1,334 @@
+﻿@page "/manutencoes"
+@attribute [Authorize]
+@inject IManutencaoApiService ManutencaoService
+@inject IAgendamentoApiService AgendamentoService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageHeader BreadcrumbItems="_breadcrumbs">
+    <TitleContent>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+            <MudText Typo="Typo.h5" Style="font-weight: 600;">Manutenções</MudText>
+            <MudIconButton Icon="@Icons.Material.Rounded.Info" Size="Size.Small" Color="Color.Default" OnClick="@(() => _showInfo = !_showInfo)" Style="opacity:0.45;" />
+        </MudStack>
+    </TitleContent>
+    <Actions>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Style="flex-wrap:wrap;">
+            <MudButton Variant="Variant.Outlined" Color="@(_activeTab == 0 ? Color.Primary : Color.Default)" StartIcon="@Icons.Material.Rounded.Build" OnClick="@(() => _activeTab = 0)" Style="border-radius:12px; text-transform:none;">
+                Manutenções
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="@(_activeTab == 1 ? Color.Primary : Color.Default)" StartIcon="@Icons.Material.Filled.EventNote" OnClick="@(() => _activeTab = 1)" Style="border-radius:12px; text-transform:none;">
+                Agendamentos
+            </MudButton>
+        </MudStack>
+        @if (_activeTab == 0)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add" Href="/manutencoes/nova" Style="border-radius:12px; text-transform:none;">
+                Nova Manutenção
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add" Href="/agendamentos/novo" Style="border-radius:12px; text-transform:none;">
+                Novo Agendamento
+            </MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+@* ── Painel de informação ── *@
+<MudCollapse Expanded="_showInfo" Class="mb-3">
+    <MudAlert Severity="Severity.Info" Variant="Variant.Text" Dense="true">
+        <MudStack Spacing="1">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                <MudIcon Icon="@Icons.Material.Filled.Build" Size="Size.Small" />
+                <MudText Typo="Typo.subtitle2"><b>Manutenções</b></MudText>
+            </MudStack>
+            <MudText Typo="Typo.body2">
+                Registre aqui todas as intervenções realizadas ou em andamento no veículo, como serviços de oficina,
+                troca de peças, revisões e reparos. Quando o serviço for concluído, finalize a manutenção para manter os registros atualizados.
+            </MudText>
+            <MudDivider Class="my-2" />
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                <MudIcon Icon="@Icons.Material.Filled.EventNote" Size="Size.Small" />
+                <MudText Typo="Typo.subtitle2"><b>Agendamentos</b></MudText>
+            </MudStack>
+            <MudText Typo="Typo.body2">
+                Crie lembretes automáticos de manutenções periódicas baseados em quilometragem ou data.
+                O sistema avisará quando a próxima manutenção estiver próxima — como troca de óleo, revisões preventivas e verificação de pneus.
+            </MudText>
+        </MudStack>
+    </MudAlert>
+</MudCollapse>
+
+@* ── Tabela: Manutenções ── *@
+@if (_activeTab == 0)
+{
+    <MudTable Items="_manutencoes" Loading="_loading" Hover="true" Striped="true" Dense="true" Breakpoint="Breakpoint.Sm"
+              Filter="new Func<ManutencaoResponseDto, bool>(FilterManutencao)" Elevation="0"
+              Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+        <ToolBarContent>
+            <MudSpacer />
+            <MudTextField @bind-Value="_searchManutencao" Placeholder="Buscar manutenção..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-0" />
+        </ToolBarContent>
+        <HeaderContent>
+            <MudTh>Veículo</MudTh>
+            <MudTh>Descrição</MudTh>
+            <MudTh>Tipo</MudTh>
+            <MudTh>Data Entrada</MudTh>
+            <MudTh>Data Saída</MudTh>
+            <MudTh>Custo Est.</MudTh>
+            <MudTh>Custo Final</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Ações</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Veículo">@context.VeiculoPlaca</MudTd>
+            <MudTd DataLabel="Descrição">@context.Descricao</MudTd>
+            <MudTd DataLabel="Tipo">@context.Tipo</MudTd>
+            <MudTd DataLabel="Data Entrada">@context.DataEntrada.ToString("dd/MM/yyyy")</MudTd>
+            <MudTd DataLabel="Data Saída">@(context.DataSaida?.ToString("dd/MM/yyyy") ?? "-")</MudTd>
+            <MudTd DataLabel="Custo Est.">@context.CustoEstimado.ToString("C")</MudTd>
+            <MudTd DataLabel="Custo Final">@(context.CustoFinal?.ToString("C") ?? "-")</MudTd>
+            <MudTd DataLabel="Status">
+                <MudChip T="string" Size="Size.Small" Style="border-radius: 14px;" Color="@(context.Finalizada ? Color.Success : Color.Warning)">
+                    @(context.Finalizada ? "Finalizada" : "Em andamento")
+                </MudChip>
+            </MudTd>
+            <MudTd>
+                @if (!context.Finalizada)
+                {
+                    <MudIconButton Icon="@Icons.Material.Rounded.CheckCircle" Size="Size.Small" Color="Color.Success" OnClick="@(() => FinalizarManutencao(context))" title="Finalizar" />
+                }
+                <MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => ConfirmDeleteManutencao(context))" title="Excluir" />
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            @if (string.IsNullOrWhiteSpace(_searchManutencao))
+            {
+                <div class="d-flex flex-column align-center pa-8">
+                    <MudIcon Icon="@Icons.Material.Rounded.Build" Size="Size.Large" Style="opacity: 0.25;" />
+                    <MudText Typo="Typo.body1" Class="mt-2" Style="opacity: 0.5;">Nenhuma manutenção registrada ainda</MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add" Href="/manutencoes/nova" Class="mt-4" Style="border-radius: 14px; text-transform: none;">
+                        Registrar Manutenção
+                    </MudButton>
+                </div>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Align="Align.Center" Class="pa-4" Style="opacity: 0.5;">
+                    Nenhum resultado para "@_searchManutencao"
+                </MudText>
+            }
+        </NoRecordsContent>
+    </MudTable>
+}
+
+@* ── Tabela: Agendamentos ── *@
+@if (_activeTab == 1)
+{
+    <MudTable Items="_agendamentos" Loading="_loadingAgendamentos" Hover="true" Striped="true" Dense="true" Breakpoint="Breakpoint.Sm" Filter="new Func<AgendamentoResponseDto, bool>(FilterAgendamento)" Elevation="0" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+        <ToolBarContent>
+            <MudSpacer />
+            <MudTextField @bind-Value="_searchAgendamento" Placeholder="Buscar agendamento..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-0" />
+        </ToolBarContent>
+        <HeaderContent>
+            <MudTh>Veículo</MudTh>
+            <MudTh>Descrição</MudTh>
+            <MudTh>Tipo</MudTh>
+            <MudTh>Intervalo</MudTh>
+            <MudTh>Próxima Execução</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh Style="width: 200px;">Ações</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.VeiculoPlaca</MudTd>
+            <MudTd>@context.Descricao</MudTd>
+            <MudTd>@context.TipoManutencao</MudTd>
+            <MudTd>
+                @if (context.IntervaloKm.HasValue) { <MudText Typo="Typo.body2">@context.IntervaloKm?.ToString("N0") km</MudText> }
+                @if (context.IntervaloDias.HasValue) { <MudText Typo="Typo.body2">@context.IntervaloDias dias</MudText> }
+            </MudTd>
+            <MudTd>
+                @if (context.ProximaExecucaoKm.HasValue) { <MudText Typo="Typo.body2">@context.ProximaExecucaoKm?.ToString("N0") km</MudText> }
+                @if (context.ProximaExecucaoData.HasValue) { <MudText Typo="Typo.body2">@context.ProximaExecucaoData?.ToString("dd/MM/yyyy")</MudText> }
+            </MudTd>
+            <MudTd>
+                @if (context.Vencido)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Style="border-radius: 14px;">Vencido</MudChip>
+                }
+                else if (context.Ativo)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Style="border-radius: 14px;">Ativo</MudChip>
+                }
+                else
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Default" Style="border-radius: 14px;">Inativo</MudChip>
+                }
+            </MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" Color="Color.Primary"
+                               Href="@($"/agendamentos/editar/{context.Id}")" title="Editar" />
+                @if (context.Ativo)
+                {
+                    <MudIconButton Icon="@Icons.Material.Rounded.CheckCircle" Size="Size.Small" Color="Color.Success" OnClick="@(() => RegistrarExecucao(context))" title="Registrar Execução" />
+                    <MudIconButton Icon="@Icons.Material.Rounded.PauseCircle" Size="Size.Small" Color="Color.Warning" OnClick="@(() => Desativar(context.Id))" title="Desativar" />
+                }
+                else
+                {
+                    <MudIconButton Icon="@Icons.Material.Rounded.PlayCircle" Size="Size.Small" Color="Color.Success" OnClick="@(() => Ativar(context.Id))" title="Ativar" />
+                }
+                <MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => ConfirmDeleteAgendamento(context))" title="Excluir" />
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            @if (string.IsNullOrWhiteSpace(_searchAgendamento))
+            {
+                <div class="d-flex flex-column align-center pa-8">
+                    <MudIcon Icon="@Icons.Material.Rounded.Schedule" Size="Size.Large" Style="opacity: 0.25;" />
+                    <MudText Typo="Typo.body1" Class="mt-2" Style="opacity: 0.5;">Nenhum agendamento cadastrado ainda</MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add" Href="/agendamentos/novo" Class="mt-4" Style="border-radius: 14px; text-transform: none;">
+                        Criar Agendamento
+                    </MudButton>
+                </div>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Align="Align.Center" Class="pa-4" Style="opacity: 0.5;">
+                    Nenhum resultado para "@_searchAgendamento"
+                </MudText>
+            }
+        </NoRecordsContent>
+    </MudTable>
+}
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Manutenções", null, disabled: true)
+    ];
+
+    private bool _showInfo;
+    private int _activeTab;
+
+    // ── Manutenções ─────────────────────────────
+    private List<ManutencaoResponseDto> _manutencoes = [];
+    private bool _loading = true;
+    private string _searchManutencao = string.Empty;
+
+    // ── Agendamentos ─────────────────────────────
+    private List<AgendamentoResponseDto> _agendamentos = [];
+    private bool _loadingAgendamentos = true;
+    private string _searchAgendamento = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Task.WhenAll(LoadManutencoes(), LoadAgendamentos());
+    }
+
+    // ── Manutenções ─────────────────────────────
+    private async Task LoadManutencoes()
+    {
+        _loading = true;
+        try { _manutencoes = await ManutencaoService.GetAllAsync(); }
+        catch { Snackbar.Add("Erro ao carregar Manutenções.", Severity.Error); }
+        finally { _loading = false; }
+    }
+
+    private bool FilterManutencao(ManutencaoResponseDto m) =>
+        string.IsNullOrWhiteSpace(_searchManutencao)
+        || m.VeiculoPlaca.Contains(_searchManutencao, StringComparison.OrdinalIgnoreCase)
+        || m.Descricao.Contains(_searchManutencao, StringComparison.OrdinalIgnoreCase);
+
+    private async Task FinalizarManutencao(ManutencaoResponseDto manutencao)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Finalizar Manutenção",
+            $"Deseja finalizar a manutenção de {manutencao.VeiculoPlaca}?",
+            yesText: "Finalizar", cancelText: "Cancelar");
+
+        if (result == true)
+        {
+            var r = await ManutencaoService.FinalizarAsync(manutencao.Id, DateTime.Now, manutencao.CustoEstimado);
+            if (r.Success)
+            {
+                Snackbar.Add("Manutenção finalizada.", Severity.Success);
+                await LoadManutencoes();
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+    }
+
+    private async Task ConfirmDeleteManutencao(ManutencaoResponseDto manutencao)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Confirmar Exclusão",
+            $"Deseja excluir a manutenção de {manutencao.VeiculoPlaca}?",
+            yesText: "Excluir", cancelText: "Cancelar");
+
+        if (result == true)
+        {
+            var r = await ManutencaoService.DeleteAsync(manutencao.Id);
+            if (r.Success)
+            {
+                Snackbar.Add("Manutenção excluída.", Severity.Success);
+                await LoadManutencoes();
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+    }
+
+    // ── Agendamentos ─────────────────────────────
+    private async Task LoadAgendamentos()
+    {
+        _loadingAgendamentos = true;
+        try { _agendamentos = await AgendamentoService.GetAllAsync(); }
+        catch { Snackbar.Add("Erro ao carregar agendamentos.", Severity.Error); }
+        finally { _loadingAgendamentos = false; }
+    }
+
+    private bool FilterAgendamento(AgendamentoResponseDto item) =>
+        string.IsNullOrWhiteSpace(_searchAgendamento)
+        || item.Descricao.Contains(_searchAgendamento, StringComparison.OrdinalIgnoreCase)
+        || item.VeiculoPlaca.Contains(_searchAgendamento, StringComparison.OrdinalIgnoreCase);
+
+    private async Task Ativar(Guid id)
+    {
+        var r = await AgendamentoService.AtivarAsync(id);
+        if (r.Success)
+        { Snackbar.Add("Agendamento ativado.", Severity.Success); await LoadAgendamentos(); }
+        else Snackbar.Add(r.Error!, Severity.Error);
+    }
+
+    private async Task Desativar(Guid id)
+    {
+        var r = await AgendamentoService.DesativarAsync(id);
+        if (r.Success)
+        { Snackbar.Add("Agendamento desativado.", Severity.Success); await LoadAgendamentos(); }
+        else Snackbar.Add(r.Error!, Severity.Error);
+    }
+
+    private void RegistrarExecucao(AgendamentoResponseDto item) =>
+        Navigation.NavigateTo($"/agendamentos/{item.Id}/execucao");
+
+    private async Task ConfirmDeleteAgendamento(AgendamentoResponseDto item)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Confirmar Exclusão",
+            $"Deseja excluir o agendamento '{item.Descricao}'?",
+            yesText: "Excluir", cancelText: "Cancelar");
+
+        if (result == true)
+        {
+            var r = await AgendamentoService.DeleteAsync(item.Id);
+            if (r.Success)
+            { Snackbar.Add("Agendamento excluído.", Severity.Success); await LoadAgendamentos(); }
+            else Snackbar.Add(r.Error!, Severity.Error);
+        }
+    }
+}

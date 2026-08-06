@@ -1,0 +1,558 @@
+﻿@page "/veiculos"
+@attribute [Authorize]
+@using Application.DTOs.External
+@using System.Text
+@using System.Globalization
+@inject IVeiculoApiService VeículoService
+@inject IFipeApiService FipeService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageHeader Title="Veículos" BreadcrumbItems="_breadcrumbs">
+    <Actions>
+        <MudStack Row="true" Spacing="2" Style="flex-wrap: wrap;">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                       Href="/veiculos/novo" Style="border-radius: 14px; text-transform: none;">
+                Novo Veículo
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Success"
+                       StartIcon="@Icons.Material.Rounded.ManageSearch"
+                       OnClick="@(async () => await AbrirPesquisaFipe())"
+                       Style="border-radius: 14px; text-transform: none;">
+                Consultar Tabela FIPE
+            </MudButton>
+        </MudStack>
+    </Actions>
+</PageHeader>
+
+<MudTable Items="_veiculos" Loading="_loading" Hover="true" Striped="true" Dense="true" Breakpoint="Breakpoint.Sm" Filter="FilterFunc">
+    <ToolBarContent>
+        <MudSpacer />
+        <MudTextField @bind-Value="_searchString" Placeholder="Buscar..." Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium"
+                      Class="mt-0" Immediate="true" />
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Placa</MudTh>
+        <MudTh>Marca/Modelo</MudTh>
+        <MudTh>Ano</MudTh>
+        <MudTh>Combustível</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh>Km</MudTh>
+        <MudTh>Ações</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Placa">@context.Placa</MudTd>
+        <MudTd DataLabel="Marca/Modelo">@context.Marca @context.Modelo</MudTd>
+        <MudTd DataLabel="Ano">@context.AnoFabricacao</MudTd>
+        <MudTd DataLabel="Combustivel">@context.Combustivel</MudTd>
+        <MudTd DataLabel="Status">
+            <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Status)">
+                @context.Status
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="Km">@context.Quilometragem.ToString("N0")</MudTd>
+        <MudTd>
+            <MudIconButton Icon="@Icons.Material.Rounded.MonetizationOn" Size="Size.Small" Color="Color.Success" title="Ver valor FIPE deste veículo" OnClick="@(() => AutoConsultarFipeAsync(context))" />
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => Navigation.NavigateTo($"/veiculos/editar/{context.Id}"))" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => ConfirmDelete(context))" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        @if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            <div class="d-flex flex-column align-center pa-8">
+                <MudIcon Icon="@Icons.Material.Rounded.DirectionsCar" Size="Size.Large" Style="opacity: 0.25;" />
+                <MudText Typo="Typo.body1" Class="mt-2" Style="opacity: 0.5;">Nenhum veículo cadastrado ainda</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add" Href="/veiculos/novo" Class="mt-4" Style="border-radius: 14px; text-transform: none;">
+                    Adicionar Veículo
+                </MudButton>
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Align="Align.Center" Class="pa-4" Style="opacity: 0.5;">
+                Nenhum resultado para "@_searchString"
+            </MudText>
+        }
+    </NoRecordsContent>
+</MudTable>
+
+@* ════════════════════════════════════════════
+   Dialog — Valor FIPE automático (botão da tabela)
+   ════════════════════════════════════════════ *@
+<MudDialog @bind-Visible="_fipeAutoVisible"
+           Options="new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true }">
+    <TitleContent>
+        @if (_veiculoFipe != null)
+        {
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Rounded.MonetizationOn" Style="color: #388e3c;" />
+                <div>
+                    <MudText Typo="Typo.h6">Valor FIPE</MudText>
+                    <MudText Typo="Typo.caption" Style="color: #5f6368;">
+                        @_veiculoFipe.Placa · @_veiculoFipe.Marca @_veiculoFipe.Modelo @_veiculoFipe.AnoFabricacao
+                    </MudText>
+                </div>
+            </MudStack>
+        }
+    </TitleContent>
+    <DialogContent>
+        @if (_autoLoading)
+        {
+            <div style="text-align: center; padding: 32px;">
+                <MudProgressCircular Indeterminate="true" Color="Color.Success" Size="Size.Large" />
+                <MudText Typo="Typo.body2" Style="color: #5f6368; margin-top: 12px;">
+                    Consultando tabela FIPE...
+                </MudText>
+            </div>
+        }
+        else if (_autoResultado != null)
+        {
+            <MudPaper Elevation="0" Class="pa-4" Style="background: rgba(56,142,60,0.06); border: 2px solid rgba(56,142,60,0.4); border-radius: 12px; text-align: center;">
+                <MudText Typo="Typo.caption" Style="color: #388e3c; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">
+                    Valor de Mercado — Tabela FIPE
+                </MudText>
+                <MudText Typo="Typo.h4" Style="font-weight: 800; color: #388e3c; margin: 8px 0;">
+                    @_autoResultado.Valor
+                </MudText>
+                <MudGrid Spacing="1" Class="mt-2" Style="text-align: left;">
+                    <MudItem xs="6">
+                        <MudText Typo="Typo.caption" Style="color: #9e9e9e;">Marca / Modelo</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 600;">
+                            @_autoResultado.Marca / @_autoResultado.Modelo
+                        </MudText>
+                    </MudItem>
+                    <MudItem xs="6">
+                        <MudText Typo="Typo.caption" Style="color: #9e9e9e;">Ano Modelo</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 600;">@_autoResultado.AnoModelo</MudText>
+                    </MudItem>
+                    <MudItem xs="6">
+                        <MudText Typo="Typo.caption" Style="color: #9e9e9e;">Código FIPE</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 600;">@_autoResultado.CodigoFipe</MudText>
+                    </MudItem>
+                    <MudItem xs="6">
+                        <MudText Typo="Typo.caption" Style="color: #9e9e9e;">Referência</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 600;">@_autoResultado.MesReferencia</MudText>
+                    </MudItem>
+                    <MudItem xs="12">
+                        <MudText Typo="Typo.caption" Style="color: #9e9e9e;">Combustível</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 600;">@_autoResultado.Combustivel</MudText>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+            <MudText Typo="Typo.caption" Style="color: #bdbdbd; text-align: center; display: block; margin-top: 8px;">
+                Resultado não corresponde ao veículo?
+                <MudLink Typo="Typo.caption" OnClick="AbrirPesquisaFipe">
+                    Buscar manualmente
+                </MudLink>
+            </MudText>
+        }
+        else if (_autoNaoEncontrado)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-3">
+                Não foi possível localizar <strong>@_veiculoFipe?.Marca @_veiculoFipe?.Modelo</strong> na tabela FIPE automaticamente.
+            </MudAlert>
+            <MudText Typo="Typo.body2" Style="color: #5f6368;" Class="mb-3">
+                Isso pode ocorrer quando o nome cadastrado no sistema difere do nome usado pela FIPE.
+                Use a busca manual para encontrar o veículo.
+            </MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Rounded.ManageSearch" Style="border-radius: 10px; text-transform: none;" OnClick="AbrirPesquisaFipe">
+                Buscar manualmente na tabela FIPE
+            </MudButton>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _fipeAutoVisible = false)">Fechar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@* ════════════════════════════════════════════
+   Dialog — Pesquisa FIPE manual (botão fora da tabela)
+   ════════════════════════════════════════════ *@
+<MudDialog @bind-Visible="_fipePesquisaVisible"
+           Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true }">
+    <TitleContent>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@Icons.Material.Rounded.ManageSearch" Style="color: #388e3c;" />
+            <MudText Typo="Typo.h6">Consultar Tabela FIPE</MudText>
+        </MudStack>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3">
+
+            <MudPaper Elevation="0" Class="pa-3" Style="background: rgba(56,142,60,0.06); border: 1px solid rgba(56,142,60,0.2); border-radius: 10px;">
+                <MudText Typo="Typo.body2" Style="color: #5f6368;">
+                    Pesquise qualquer veículo na tabela FIPE. Selecione o tipo, depois localize
+                    a marca, modelo e ano para consultar o valor de mercado estimado.
+                </MudText>
+            </MudPaper>
+
+            @* Tipo *@
+            <MudSelect T="string" Value="_fipeTipo" ValueChanged="OnFipeTipoChangedAsync" Label="Tipo de veículo" Variant="Variant.Outlined">
+                <MudSelectItem Value=@("carros")>Carros</MudSelectItem>
+                <MudSelectItem Value=@("motos")>Motos</MudSelectItem>
+                <MudSelectItem Value=@("caminhoes")>Caminhões</MudSelectItem>
+            </MudSelect>
+
+            @* Marca *@
+            @if (_loadingMarcas)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+            else
+            {
+                <MudAutocomplete T="FipeMarcaDto"
+                                 Value="_marcaSelecionada"
+                                 ValueChanged="OnMarcaChangedAsync"
+                                 SearchFunc="FiltrarMarcasAsync"
+                                 ToStringFunc="@(m => m?.Nome ?? "")"
+                                 Label="Marca" Variant="Variant.Outlined"
+                                 Clearable="true"
+                                 ResetValueOnEmptyText="true"
+                                 CoerceText="false"
+                                 HelperText="Digite para filtrar" />
+            }
+
+            @* Modelo *@
+            @if (_marcaSelecionada != null)
+            {
+                @if (_loadingModelos)
+                {
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                }
+                else if (_fipeModelos.Count > 0)
+                {
+                    <MudSelect T="FipeModeloDto" Value="_modeloSelecionado" ValueChanged="OnModeloChangedAsync" Label="Modelo" Variant="Variant.Outlined" ToStringFunc="@(m => m?.Nome ?? string.Empty)">
+                        @foreach (var modelo in _fipeModelos)
+                        {
+                            <MudSelectItem T="FipeModeloDto" Value="@((FipeModeloDto?)modelo)">@modelo.Nome</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+            }
+
+            @* Ano *@
+            @if (_modeloSelecionado != null)
+            {
+                @if (_loadingAnos)
+                {
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                }
+                else if (_fipeAnos.Count > 0)
+                {
+                    <MudSelect T="FipeAnoDto" Value="_anoSelecionado" ValueChanged="OnAnoChangedAsync" Label="Ano" Variant="Variant.Outlined" ToStringFunc="@(a => a?.Nome ?? string.Empty)">
+                        @foreach (var ano in _fipeAnos)
+                        {
+                            <MudSelectItem T="FipeAnoDto" Value="ano">
+                                @ano.Nome
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+            }
+
+            @* Resultado *@
+            @if (_loadingValor)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Success" />
+            }
+            else if (_fipeValor != null)
+            {
+                <MudPaper Elevation="0" Class="pa-4" Style="background: rgba(56,142,60,0.06); border: 2px solid rgba(56,142,60,0.4); border-radius: 12px; text-align: center;">
+                    <MudText Typo="Typo.caption" Style="color: #388e3c; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">
+                        Valor de Mercado — Tabela FIPE
+                    </MudText>
+                    <MudText Typo="Typo.h4" Style="font-weight: 800; color: #388e3c; margin: 6px 0;">
+                        @_fipeValor.Valor
+                    </MudText>
+                    <MudGrid Spacing="1" Class="mt-2" Style="text-align: left;">
+                        <MudItem xs="6">
+                            <MudText Typo="Typo.caption" Style="color: #9e9e9e;">Código FIPE</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">@_fipeValor.CodigoFipe</MudText>
+                        </MudItem>
+                        <MudItem xs="6">
+                            <MudText Typo="Typo.caption" Style="color: #9e9e9e;">Referência</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">@_fipeValor.MesReferencia</MudText>
+                        </MudItem>
+                        <MudItem xs="6">
+                            <MudText Typo="Typo.caption" Style="color: #9e9e9e;">Combustível</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">@_fipeValor.Combustivel</MudText>
+                        </MudItem>
+                        <MudItem xs="6">
+                            <MudText Typo="Typo.caption" Style="color: #9e9e9e;">Ano Modelo</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">@_fipeValor.AnoModelo</MudText>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+            }
+
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _fipePesquisaVisible = false)">Fechar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Veículos", null, disabled: true)
+    ];
+
+    private List<VeiculoResponseDto> _veiculos = [];
+    private bool _loading = true;
+    private string _searchString = string.Empty;
+
+    // ── FIPE Auto (tabela) ─────────────────────────────────────────
+    private bool _fipeAutoVisible;
+    private bool _autoLoading;
+    private bool _autoNaoEncontrado;
+    private FipeResultDto? _autoResultado;
+    private VeiculoResponseDto? _veiculoFipe;
+
+    // ── FIPE Pesquisa Manual (botão fora da tabela) ────────────────
+    private bool _fipePesquisaVisible;
+    private string _fipeTipo = "carros";
+    private bool _loadingMarcas;
+    private List<FipeMarcaDto> _fipeMarcas = [];
+    private FipeMarcaDto? _marcaSelecionada;
+    private bool _loadingModelos;
+    private List<FipeModeloDto> _fipeModelos = [];
+    private FipeModeloDto? _modeloSelecionado;
+    private bool _loadingAnos;
+    private List<FipeAnoDto> _fipeAnos = [];
+    private FipeAnoDto? _anoSelecionado;
+    private bool _loadingValor;
+    private FipeResultDto? _fipeValor;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        try
+        {
+            _veiculos = await VeículoService.GetAllAsync();
+        }
+        catch
+        {
+            Snackbar.Add("Erro ao carregar veículos.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    // ── FIPE Auto ──────────────────────────────────────────────────
+
+    private async Task AutoConsultarFipeAsync(VeiculoResponseDto veiculo) {
+        _veiculoFipe = veiculo;
+        _autoLoading = true;
+        _autoResultado = null;
+        _autoNaoEncontrado = false;
+        _fipeAutoVisible = true;
+
+        try
+        {
+            var marcas = await FipeService.GetMarcasAsync("carros");
+            if (marcas is null || marcas.Count == 0)
+            {
+                _autoNaoEncontrado = true;
+                return;
+            }
+
+            var marca = EncontrarMarcaMatch(marcas, veiculo.Marca);
+            if (marca is null)
+            {
+                _autoNaoEncontrado = true;
+                return;
+            }
+
+            var modelos = await FipeService.GetModelosAsync("carros", marca.Codigo);
+            if (modelos is null || modelos.Count == 0)
+            {
+                _autoNaoEncontrado = true;
+                return;
+            }
+
+            var modelo = EncontrarModeloMatch(modelos, veiculo.Modelo);
+            if (modelo is null)
+            {
+                _autoNaoEncontrado = true;
+                return;
+            }
+
+            var anos = await FipeService.GetAnosAsync("carros", marca.Codigo, modelo.Codigo);
+            if (anos is null || anos.Count == 0)
+            {
+                _autoNaoEncontrado = true;
+                return;
+            }
+
+            var ano = anos.FirstOrDefault(a =>a.Nome.Contains(veiculo.AnoFabricacao.ToString())) ?? anos.FirstOrDefault();
+
+            if (ano is null)
+            {
+                _autoNaoEncontrado = true;
+                return;
+            }
+
+            _autoResultado = await FipeService.GetValorAsync(
+                "carros",
+                marca.Codigo,
+                modelo.Codigo,
+                ano.Codigo);
+
+            _autoNaoEncontrado = _autoResultado is null;
+        }
+        catch 
+        {
+            Snackbar.Add("Erro ao consultar FIPE.", Severity.Error);
+        }
+        finally
+        {
+            _autoLoading = false;
+        }
+    }
+
+    private static FipeMarcaDto? EncontrarMarcaMatch(List<FipeMarcaDto> lista, string busca) {
+        if (string.IsNullOrWhiteSpace(busca)) return null;
+        var b = busca.Trim();
+        return lista.FirstOrDefault(m => m.Nome.Equals(b, StringComparison.OrdinalIgnoreCase))
+            ?? lista.FirstOrDefault(m => m.Nome.Contains(b, StringComparison.OrdinalIgnoreCase))
+            ?? lista.FirstOrDefault(m => b.Contains(m.Nome, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static FipeModeloDto? EncontrarModeloMatch(List<FipeModeloDto> lista, string busca) {
+        if (string.IsNullOrWhiteSpace(busca)) return null;
+        var b = busca.Trim();
+        return lista.FirstOrDefault(m => m.Nome.Equals(b, StringComparison.OrdinalIgnoreCase))
+            ?? lista.FirstOrDefault(m => m.Nome.Contains(b, StringComparison.OrdinalIgnoreCase))
+            ?? lista.FirstOrDefault(m => b.Contains(m.Nome, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // ── FIPE Pesquisa Manual ───────────────────────────────────────
+
+    private async Task AbrirPesquisaFipe()
+    {
+        _fipeTipo = "carros";
+        _marcaSelecionada = null;
+        _modeloSelecionado = null;
+        _anoSelecionado = null;
+        _fipeValor = null;
+        _fipeModelos = [];
+        _fipeAnos = [];
+        _fipePesquisaVisible = true;
+
+        await CarregarMarcasFipeAsync();
+    }
+
+    private async Task CarregarMarcasFipeAsync() {
+        _loadingMarcas = true;
+        _fipeMarcas = await FipeService.GetMarcasAsync(_fipeTipo);
+        _loadingMarcas = false;
+    }
+
+    private async Task OnFipeTipoChangedAsync(string novoTipo) {
+        _fipeTipo = novoTipo;
+        _marcaSelecionada = null;
+        _modeloSelecionado = null;
+        _anoSelecionado = null;
+        _fipeValor = null;
+        _fipeModelos = [];
+        _fipeAnos = [];
+        await CarregarMarcasFipeAsync();
+    }
+
+    private async Task OnMarcaChangedAsync(FipeMarcaDto? marca) {
+        _marcaSelecionada = marca;
+        _modeloSelecionado = null;
+        _anoSelecionado = null;
+        _fipeValor = null;
+        _fipeAnos = [];
+        if (marca == null) { _fipeModelos = []; return; }
+        _loadingModelos = true;
+        _fipeModelos = await FipeService.GetModelosAsync(_fipeTipo, marca.Codigo);
+        _loadingModelos = false;
+    }
+
+    private async Task OnModeloChangedAsync(FipeModeloDto? modelo) {
+        _modeloSelecionado = modelo;
+        _anoSelecionado = null;
+        _fipeValor = null;
+        if (modelo == null) { _fipeAnos = []; return; }
+        _loadingAnos = true;
+        _fipeAnos = await FipeService.GetAnosAsync(_fipeTipo, _marcaSelecionada!.Codigo, modelo.Codigo);
+        _loadingAnos = false;
+    }
+
+    private async Task OnAnoChangedAsync(FipeAnoDto? ano) {
+        _anoSelecionado = ano;
+        _fipeValor = null;
+        if (ano == null || _marcaSelecionada == null || _modeloSelecionado == null) return;
+        _loadingValor = true;
+        _fipeValor = await FipeService.GetValorAsync(_fipeTipo, _marcaSelecionada.Codigo, _modeloSelecionado.Codigo, ano.Codigo);
+        _loadingValor = false;
+    }
+
+    private Task<IEnumerable<FipeMarcaDto>> FiltrarMarcasAsync(string value, CancellationToken ct) {
+        if (string.IsNullOrWhiteSpace(value))
+            return Task.FromResult<IEnumerable<FipeMarcaDto>>(_fipeMarcas);
+        return Task.FromResult(_fipeMarcas.Where(m => Normalize(m.Nome).Contains(Normalize(value), StringComparison.OrdinalIgnoreCase)));
+    }
+
+    // ── Shared ─────────────────────────────────────────────────────
+
+    private bool FilterFunc(VeiculoResponseDto v) =>
+        string.IsNullOrWhiteSpace(_searchString)
+        || v.Placa.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+        || v.Marca.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+        || v.Modelo.Contains(_searchString, StringComparison.OrdinalIgnoreCase);
+
+    private async Task ConfirmDelete(VeiculoResponseDto veiculo)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Confirmar Exclusão",
+            $"Deseja excluir o veículo {veiculo.Placa}?", yesText: "Excluir", cancelText: "Cancelar");
+
+        if (result == true)
+        {
+            var r = await VeículoService.DeleteAsync(veiculo.Id);
+            if (r.Success)
+            {
+                Snackbar.Add("Veículo excluído.", Severity.Success);
+                await LoadData();
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+    }
+
+    private static Color GetStatusColor(StatusVeiculo status) => status switch
+    {
+        StatusVeiculo.Ativo => Color.Success,
+        StatusVeiculo.EmManutencao => Color.Warning,
+        StatusVeiculo.Desativado => Color.Error,
+        _ => Color.Default
+    };
+
+    private static string Normalize(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return string.Empty;
+
+        var normalized = text.Normalize(NormalizationForm.FormD);
+        var chars = normalized
+            .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+            .ToArray();
+
+        return new string(chars).Normalize(NormalizationForm.FormC);
+    }
+}

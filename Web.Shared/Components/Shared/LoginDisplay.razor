@@ -1,0 +1,16 @@
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<AuthorizeView>
+    <Authorized>
+        <MudIconButton Icon="@Icons.Material.Rounded.Logout" Color="Color.Default" Size="Size.Small" OnClick="Logout" />
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    private async Task Logout()
+    {
+        await AuthService.LogoutAsync();
+        Navigation.NavigateTo("/login");
+    }
+}

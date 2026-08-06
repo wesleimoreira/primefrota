@@ -1,0 +1,61 @@
+﻿@using Web.Shared.Services.Notifications
+@using Web.Shared.Services.Realtime
+@inject INotificationService NotificationService
+@inject ISignalRService SignalR
+@inject IAlertaApiService AlertaService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<MudBadge Content="@NotificationService.UnreadCount" Overlap="true" Color="Color.Error"
+         Visible="@(NotificationService.UnreadCount > 0)"
+         Origin="Origin.TopLeft"
+         BadgeClass="mud-badge-small">
+    <MudIconButton Icon="@Icons.Material.Rounded.Notifications" Color="Color.Default" Size="Size.Small" OnClick="@GoToAlertas" />
+</MudBadge>
+
+@code {
+    protected override void OnInitialized()
+    {
+        SignalR.OnAlertaRecebido += OnAlertaRecebido;
+        NotificationService.OnCountChanged += OnCountChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try {
+            var pendentes = await AlertaService.GetPendentesAsync();
+            NotificationService.SetCount(pendentes.Count);
+        } catch { }
+    }
+
+    private void OnAlertaRecebido(string mensagem)
+    {
+        NotificationService.IncrementUnread();
+        InvokeAsync(() =>
+        {
+            Snackbar.Add(mensagem, Severity.Info, config =>
+            {
+                config.Action = "Ver";
+                config.ActionColor = Color.Primary;
+            });
+        });
+    }
+
+    private void OnCountChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void GoToAlertas()
+    {
+        NotificationService.ResetUnread();
+        Navigation.NavigateTo("/alertas");
+    }
+
+    public void Dispose()
+    {
+        SignalR.OnAlertaRecebido -= OnAlertaRecebido;
+        NotificationService.OnCountChanged -= OnCountChanged;
+    }
+}

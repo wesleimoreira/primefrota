@@ -1,0 +1,112 @@
+﻿@page "/login"
+@layout MinimalLayout
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject AuthenticationStateProvider AuthStateProvider
+
+<div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1a73e8 0%, #4a9af5 50%, #8ab4f8 100%); padding: 16px;">
+    <MudPaper Elevation="0" Class="pa-8" Style="border-radius: 28px; max-width: 400px; width: 100%; background: rgba(255,255,255,0.97); backdrop-filter: blur(20px);">
+
+        @* Logo e título *@
+        <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="mb-6">
+            <MudImage Src="_content/Web.Shared/icon-primefrota.png" Alt="" Height="64"/>
+            <MudText Typo="Typo.h4" Align="Align.Center" Style="font-weight: 800; letter-spacing: -1px; color: #202124;">
+                Prime Frota
+            </MudText>
+            <MudText Typo="Typo.body2" Align="Align.Center" Style="color: #5f6368;">
+                Gestão inteligente de frotas
+            </MudText>
+        </MudStack>
+
+        @* Formulário *@
+        <EditForm Model="_model" OnValidSubmit="HandleLogin">
+            <MudTextField @bind-Value="_model.Email" Label="Email" InputType="InputType.Email"
+                          Required="true" RequiredError="E-mail obrigatório"
+                          Variant="Variant.Outlined" Class="mb-4"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Rounded.Email"
+                          Style="border-radius: 14px;" />
+
+            <MudTextField @bind-Value="_model.Password" Label="Senha"
+                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                          Required="true" RequiredError="Senha obrigatória"
+                          Variant="Variant.Outlined" Class="mb-6"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@(_showPassword ? Icons.Material.Rounded.VisibilityOff : Icons.Material.Rounded.Visibility)"
+                          OnAdornmentClick="@(() => _showPassword = !_showPassword)" />
+
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Disabled="_loading" Style="border-radius: 14px; padding: 14px; font-size: 1rem; font-weight: 600; text-transform: none; box-shadow: 0 4px 12px rgba(26,115,232,0.3);">
+                @if (_loading)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" Color="Color.Surface" />
+                    <span>Entrando...</span>
+                }
+                else
+                {
+                    <span>Entrar</span>
+                }
+            </MudButton>         
+
+            <MudText Typo="Typo.body2" Align="Align.Right" Class="mt-4" Style="color: #5f6368;">
+                <MudLink Href="/recuperar-senha" Style="font-weight: 600;">Recuperar senha</MudLink>
+            </MudText>
+        </EditForm>
+
+        <MudDivider Class="my-4" />
+
+        <MudText Typo="Typo.body2" Align="Align.Center" Style="color: #5f6368;">
+            Não tem conta?
+            <MudLink Href="/registro" Style="font-weight: 600;">Criar empresa grátis</MudLink>
+        </MudText>
+    </MudPaper>
+</div>
+
+
+@code {
+    private readonly LoginModel _model = new();
+    private bool _loading;
+    private bool _showPassword;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (state.User.Identity?.IsAuthenticated == true)
+            Navigation.NavigateTo(RedirectDestino(state.User), replace: true);
+    }
+
+    private async Task HandleLogin()
+    {
+        if (_loading) return; // Guarda contra toque duplo no WebView do MAUI
+
+        _loading = true;
+        StateHasChanged(); // Força re-render imediato para desabilitar o botão
+
+        try
+        {
+            var (success, error) = await AuthService.LoginAsync(_model.Email, _model.Password);
+
+            if (success)
+            {
+                var state = await AuthStateProvider.GetAuthenticationStateAsync();
+                Navigation.NavigateTo(RedirectDestino(state.User));
+                return;
+            }
+
+            Snackbar.Add(error ?? "Falha no login.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }   
+
+    private static string RedirectDestino(System.Security.Claims.ClaimsPrincipal user) =>
+        user.IsInRole("Master") ? "/admin/empresas" : "/dashboard";
+
+    private class LoginModel
+    {
+        public string Email { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+}

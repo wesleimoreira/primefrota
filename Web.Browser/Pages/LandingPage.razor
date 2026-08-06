@@ -1,0 +1,1157 @@
+﻿@page "/"
+@using Web.Shared.Components.Layout
+@using MudBlazor
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Hosting
+@using Microsoft.AspNetCore.Components.Web
+@layout MinimalLayout
+@attribute [AllowAnonymous]
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IWebHostEnvironment HostEnv
+@inject IConfiguration Configuration
+
+<PageTitle>Prime Frota — Sistema de Gestão de Frotas</PageTitle>
+
+<HeadContent>
+    <meta name="description" content="Prime Frota é o sistema completo para gestão de frotas: rastreamento GPS, controle de motoristas, manutenção, abastecimento, score de motoristas e relatórios. Teste grátis por 7 dias." />
+    <link rel="canonical" href="https://www.primefrota.com.br/" />
+    <meta property="og:url" content="https://www.primefrota.com.br/" />
+    <script type="application/ld+json">
+    {
+      "@@context": "https://schema.org",
+      "@@type": "SoftwareApplication",
+      "name": "Prime Frota",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Web, Android, Windows",
+      "url": "https://www.primefrota.com.br",
+      "description": "Sistema completo para gestão de frotas com rastreamento GPS, controle de motoristas, manutenção preventiva, abastecimento, score de motoristas e relatórios gerenciais.",
+      "offers": [
+        {
+          "@@type": "Offer",
+          "name": "Plano Essencial",
+          "price": "79.00",
+          "priceCurrency": "BRL",
+          "billingIncrement": "P1M"
+        },
+        {
+          "@@type": "Offer",
+          "name": "Plano Profissional",
+          "price": "149.00",
+          "priceCurrency": "BRL",
+          "billingIncrement": "P1M"
+        },
+        {
+          "@@type": "Offer",
+          "name": "Plano Empresarial",
+          "price": "279.00",
+          "priceCurrency": "BRL",
+          "billingIncrement": "P1M"
+        }
+      ],
+      "publisher": {
+        "@@type": "Organization",
+        "name": "Prime Frota",
+        "url": "https://www.primefrota.com.br",
+        "logo": "https://www.primefrota.com.br/pf-icon-512.png",
+        "contactPoint": {
+          "@@type": "ContactPoint",
+          "email": "contato@primefrota.com.br",
+          "contactType": "customer support",
+          "availableLanguage": "Portuguese"
+        }
+      },
+      "inLanguage": "pt-BR",
+      "featureList": [
+        "Rastreamento GPS em tempo real",
+        "Controle de motoristas",
+        "Manutenção preventiva e corretiva",
+        "Controle de abastecimento",
+        "Score e ranking de motoristas",
+        "Relatórios gerenciais",
+        "Controle de multas",
+        "Gestão de pneus",
+        "Checklists de inspeção",
+        "Alertas automáticos",
+        "Importação e exportação de dados",
+        "Integrações com SMS, e-mail e clima"
+      ]
+    }
+    </script>
+</HeadContent>
+
+<div class="lp">
+
+    @* ─── NAVBAR ─────────────────────────────────────────────── *@
+    <nav class="lp-nav">
+        <div class="lp-container">
+            <div class="lp-nav-inner">
+                <a class="lp-brand" href="/">
+                    <img src="_content/Web.Shared/logo-primefrota.png" width="36" height="36" alt="Prime Frota" />                     
+                    <span class="lp-brand-text">Prime <strong>Frota</strong></span>
+                </a>
+                <div class="lp-nav-links">
+                    <a href="#funcionalidades">Funcionalidades</a>
+                    <a href="#planos">Planos</a>
+                    <a href="#contato-empresarial">Contato</a>
+                </div>
+                <div class="lp-nav-ctas">
+                    <a href="/login" class="lp-btn-ghost">Entrar</a>
+                    <a href="/registro" class="lp-btn-primary">Começar grátis</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    @* ─── HERO ────────────────────────────────────────────────── *@
+    <section class="lp-hero">
+        <div class="lp-container">
+            <div class="lp-hero-inner">
+                <div class="lp-hero-content">
+                    <div class="lp-badge">🚛 Gestão de frotas simplificada</div>
+                    <h1 class="lp-hero-title">
+                        Controle sua frota<br />
+                        <span class="lp-gradient-text">com inteligência</span>
+                    </h1>
+                    <p class="lp-hero-sub">
+                        Prime Frota é a plataforma completa para gestão de frotas.
+                        Veículos, motoristas, manutenções, abastecimentos e muito mais —
+                        tudo integrado em uma única solução.
+                    </p>
+                    <div class="lp-hero-actions">
+                        <a href="/registro" class="lp-btn-primary lp-btn-lg">Começar grátis</a>
+                        <a href="/login" class="lp-btn-outline lp-btn-lg">Fazer login</a>
+                    </div>
+                    <div class="lp-hero-note">
+                        30 dias grátis &nbsp;·&nbsp; Sem cartão de crédito &nbsp;·&nbsp; Cancele quando quiser
+                    </div>
+                </div>
+
+                <div class="lp-hero-visual">
+                    <div class="lp-hero-screen">
+                        <div class="lp-screen-chrome">
+                            <div class="lp-screen-dots">
+                                <span></span><span></span><span></span>
+                            </div>
+                            <div class="lp-screen-bar"></div>
+                        </div>
+                        <div class="lp-screen-body">
+                            <img src="dashboard.png" alt="Prime Frota Dashboard" class="lp-hero-img" />
+                        </div>
+                        <div class="lp-screen-reflection"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="lp-hero-wave">
+            <svg viewBox="0 0 1440 80" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0,40 C360,80 1080,0 1440,40 L1440,80 L0,80 Z" fill="#f8f9fa"/>
+            </svg>
+        </div>
+    </section>
+
+    @* ─── SOCIAL PROOF ────────────────────────────────────────── *@
+    <section class="lp-proof">
+        <div class="lp-container">
+            <p class="lp-proof-label">Projetado para gestores de frotas</p>
+            <div class="lp-proof-badges">
+                <div class="lp-proof-badge"><span>🚗</span> Veículos leves</div>
+                <div class="lp-proof-badge"><span>🚛</span> Caminhões</div>
+                <div class="lp-proof-badge"><span>🚌</span> Ônibus</div>
+                <div class="lp-proof-badge"><span>🏗️</span> Máquinas pesadas</div>
+                <div class="lp-proof-badge"><span>🛵</span> Motoboys</div>
+            </div>
+        </div>
+    </section>
+
+    @* ─── FUNCIONALIDADES ─────────────────────────────────────── *@
+    <section class="lp-section lp-bg-alt" id="funcionalidades">
+        <div class="lp-container">
+            <div class="lp-section-header">
+                <div class="lp-badge lp-badge-alt">Funcionalidades</div>
+                <h2 class="lp-section-title">Tudo que sua frota precisa</h2>
+                <p class="lp-section-sub">Módulos completos e integrados para cada aspecto da gestão de frotas</p>
+            </div>
+            <div class="lp-features-grid">
+                @foreach (var f in _features)
+                {
+                    <div class="lp-feature-card">
+                        <div class="lp-feature-icon-wrap">
+                            <span class="lp-feature-emoji">@f.Emoji</span>
+                        </div>
+                        <h3 class="lp-feature-title">@f.Title</h3>
+                        <p class="lp-feature-desc">@f.Desc</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+
+    @* ─── STATS ───────────────────────────────────────────────── *@
+    <section class="lp-stats">
+        <div class="lp-container">
+            <div class="lp-stats-grid">
+                <div class="lp-stat">
+                    <span class="lp-stat-num">12+</span>
+                    <span class="lp-stat-lbl">Módulos integrados</span>
+                </div>
+                <div class="lp-stat">
+                    <span class="lp-stat-num">Web & App</span>
+                    <span class="lp-stat-lbl">Browser e nativo</span>
+                </div>
+                <div class="lp-stat">
+                    <span class="lp-stat-num">Real-time</span>
+                    <span class="lp-stat-lbl">Alertas e notificações</span>
+                </div>
+                <div class="lp-stat">
+                    <span class="lp-stat-num">GPS</span>
+                    <span class="lp-stat-lbl">Rastreamento em tempo real</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* ─── PLANOS ──────────────────────────────────────────────── *@
+    <section class="lp-section lp-bg-alt" id="planos">
+        <div class="lp-container">
+            <div class="lp-section-header">
+                <div class="lp-badge lp-badge-alt">Planos</div>
+                <h2 class="lp-section-title">Escolha o plano ideal</h2>
+                <p class="lp-section-sub">Preço transparente para pequenas e médias frotas. Para grandes operações, fale com a nossa equipe.</p>
+            </div>
+
+            @* ── Trial Banner ── *@
+            <div class="lp-trial-banner">
+                <div class="lp-trial-left">
+                    <span class="lp-trial-tag">🎁 Avaliação gratuita</span>
+                    <p class="lp-trial-title">Experimente por <strong>30 dias grátis</strong></p>
+                    <p class="lp-trial-sub">Acesso completo a todos os módulos · Até 5 veículos, 3 usuários e 10 motoristas · Sem cartão de crédito</p>
+                </div>
+                <a href="/registro" class="lp-btn-primary lp-btn-lg">Iniciar avaliação gratuita</a>
+            </div>
+
+            @* ── Planos pagos ── *@
+            <div class="lp-plans-grid">
+                @foreach (var plan in _plans)
+                {
+                    <div class="lp-plan @(plan.Featured ? "lp-plan-featured" : "") @(plan.IsEnterprise ? "lp-plan-enterprise" : "")">
+                        @if (plan.Featured)
+                        {
+                            <div class="lp-plan-badge">⭐ Mais popular</div>
+                        }
+                        @if (plan.IsEnterprise)
+                        {
+                            <div class="lp-plan-badge lp-plan-badge-enterprise">🏢 Grandes frotas</div>
+                        }
+                        <div class="lp-plan-header">
+                            <h3 class="lp-plan-name">@plan.Name</h3>
+                            @if (plan.IsEnterprise)
+                            {
+                                <div class="lp-plan-price-consult">
+                                    <span class="lp-plan-consult-label">Preço sob consulta</span>
+                                    <span class="lp-plan-consult-sub">Personalizado para sua operação</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="lp-plan-price">
+                                    <span class="lp-plan-price-val">R$ @plan.Price</span>
+                                    <span class="lp-plan-price-per">/mês</span>
+                                </div>
+                            }
+                            <p class="lp-plan-desc">@plan.Desc</p>
+                        </div>
+                        <ul class="lp-plan-list">
+                            @foreach (var item in plan.Items)
+                            {
+                                <li class="@(!item.Ok ? "lp-plan-item-off" : "")">
+                                    <span class="lp-plan-check">@(item.Ok ? "✓" : "✕")</span>
+                                    @item.Label
+                                </li>
+                            }
+                        </ul>
+                        @if (plan.IsEnterprise)
+                        {
+                            <a href="#contato-empresarial" class="lp-btn-enterprise lp-plan-cta">
+                                Solicitar proposta →
+                            </a>
+                        }
+                        else
+                        {
+                            <a href="/registro?plano=@plan.Slug"
+                               class="@(plan.Featured ? "lp-btn-primary" : "lp-btn-outline") lp-plan-cta">
+                                Começar agora
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+
+            @* ── Formulário de contato Empresarial ── *@
+            @if (_showContactForm)
+            {
+                <div class="lp-contact-form-wrap" id="contato-empresarial">
+                    <div class="lp-contact-form-inner">
+                        @if (_contatoEnviado)
+                        {
+                            <div class="lp-contact-success">
+                                <div class="lp-contact-success-icon">✓</div>
+                                <h3>Mensagem enviada com sucesso!</h3>
+                                <p>Nossa equipe entrará em contato em até <strong>1 dia útil</strong> pelo e-mail ou telefone informado.</p>
+                                <button @onclick="() => _contatoEnviado = false" class="lp-btn-outline" style="margin-top: 20px;">
+                                    Enviar outro contato
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="lp-contact-form-header">
+                                <h3 class="lp-contact-form-title">Fale com nossa equipe</h3>
+                                <p class="lp-contact-form-sub">Preencha o formulário e entraremos em contato em até 1 dia útil com uma proposta personalizada.</p>
+                            </div>
+                            <div class="lp-contact-fields">
+                                <div class="lp-contact-field-group">
+                                    <div class="lp-contact-field">
+                                        <label>Nome completo *</label>
+                                        <input value="@_contatoNome"
+                                               @oninput="e => { _contatoNome = e.Value?.ToString() ?? string.Empty; _erroNome = false; }"
+                                               type="text" placeholder="Seu nome"
+                                               class="lp-input @(_erroNome ? "lp-input-error" : "")" />
+                                        @if (_erroNome)
+                                        {
+                                            <span class="lp-field-error">Nome obrigatório</span>
+                                        }
+                                    </div>
+                                    <div class="lp-contact-field">
+                                        <label>E-mail *</label>
+                                        <input value="@_contatoEmail"
+                                               @oninput="e => { _contatoEmail = e.Value?.ToString() ?? string.Empty; _erroEmail = false; _emailInvalido = false; }"
+                                               type="email" placeholder="seu@email.com"
+                                               class="lp-input @(_erroEmail || _emailInvalido ? "lp-input-error" : "")" />
+                                        @if (_erroEmail)
+                                        {
+                                            <span class="lp-field-error">E-mail obrigatório</span>
+                                        }
+                                        else if (_emailInvalido)
+                                        {
+                                            <span class="lp-field-error">E-mail inválido</span>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="lp-contact-field-group">
+                                    <div class="lp-contact-field">
+                                        <label>Telefone / WhatsApp *</label>
+                                        <input @bind:get="_contatoTelefone"
+                                               @bind:set="AplicarMascaraTelefone"
+                                               @bind:event="oninput"
+                                               type="tel" placeholder="(11) 99999-9999" maxlength="15"
+                                               class="lp-input @(_erroTelefone ? "lp-input-error" : "")" />
+                                        @if (_erroTelefone)
+                                        {
+                                            <span class="lp-field-error">Telefone inválido — informe DDD + número</span>
+                                        }
+                                    </div>
+                                    <div class="lp-contact-field">
+                                        <label>Quantidade de veículos na frota *</label>
+                                        <input value="@_contatoVeiculos"
+                                               @oninput="e => { if (int.TryParse(e.Value?.ToString(), out var v)) _contatoVeiculos = Math.Max(1, v); }"
+                                               type="number" min="1" class="lp-input" />
+                                    </div>
+                                </div>
+                                <div class="lp-contact-field">
+                                    <label>Mensagem (opcional)</label>
+                                    <textarea value="@_contatoMensagem"
+                                              @oninput="e => _contatoMensagem = e.Value?.ToString() ?? string.Empty"
+                                              placeholder="Conte um pouco sobre sua operação..." class="lp-input lp-textarea" rows="3"></textarea>
+                                </div>
+                                <button @onclick="EnviarContatoAsync"
+                                        disabled="@_enviandoContato"
+                                        class="lp-btn-primary lp-btn-lg lp-contact-submit">
+                                    @if (_enviandoContato)
+                                    {
+                                        <span class="lp-spinner"></span>
+                                        <span>Enviando...</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Enviar mensagem</span>
+                                    }
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    @* ─── DOWNLOAD ────────────────────────────────────────────── *@
+    <section class="lp-section" id="download">
+        <div class="lp-container">
+            <div class="lp-section-header">
+                <div class="lp-badge lp-badge-alt">Download</div>
+                <h2 class="lp-section-title">Apps nativos</h2>
+                <p class="lp-section-sub">Instale o app no seu dispositivo e tenha a melhor experiência com notificações, GPS e modo offline</p>
+            </div>
+            <div class="lp-download-grid">
+
+                @* Windows *@
+                <div class="lp-download-card">
+                    <div class="lp-download-img lp-download-windows">
+                        <svg viewBox="0 0 88 88" width="72" height="72" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="0" y="0" width="40" height="40" rx="4" fill="white" opacity="0.9"/>
+                            <rect x="48" y="0" width="40" height="40" rx="4" fill="white" opacity="0.9"/>
+                            <rect x="0" y="48" width="40" height="40" rx="4" fill="white" opacity="0.9"/>
+                            <rect x="48" y="48" width="40" height="40" rx="4" fill="white" opacity="0.9"/>
+                        </svg>
+                    </div>
+                    <h3 class="lp-download-title">Windows</h3>
+                    <p class="lp-download-desc">
+                        Aplicativo nativo para Windows 10/11.<br />
+                        Notificações do sistema, modo offline e integração com a área de trabalho.
+                    </p>
+                    <div class="lp-download-chips">
+                        <span class="lp-chip">Windows 10</span>
+                        <span class="lp-chip">Windows 11</span>
+                        <span class="lp-chip">64-bit</span>
+                    </div>
+                    @if (_windowsSetupUrl is not null)
+                    {
+                        <a href="@_windowsSetupUrl" download class="lp-btn-primary lp-btn-download">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+                            </svg>
+                            Baixar para Windows
+                        </a>
+                        <p class="lp-download-meta">Windows 10/11 · 64-bit · v@_windowsVersion · ZIP</p>
+                    }
+                    else
+                    {
+                        <button class="lp-btn-primary lp-btn-download" disabled>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+                            </svg>
+                            Em breve
+                        </button>
+                    }
+                </div>
+
+                @* Android *@
+                <div class="lp-download-card">
+                    <div class="lp-download-img lp-download-android">
+                        <svg viewBox="0 0 24 24" width="52" height="52" fill="white" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M17.523 15.341a.96.96 0 01-.96-.96.96.96 0 01.96-.96.96.96 0 01.96.96.96.96 0 01-.96.96m-11.046 0a.96.96 0 01-.96-.96.96.96 0 01.96-.96.96.96 0 01.96.96.96.96 0 01-.96.96m11.405-6.02l1.923-3.33a.4.4 0 00-.146-.546.4.4 0 00-.547.147l-1.945 3.37A11.83 11.83 0 0012 8.099c-1.7 0-3.308.376-4.747 1.044L5.308 5.773a.4.4 0 00-.547-.147.4.4 0 00-.146.546l1.923 3.33C3.81 10.86 2.25 13.24 2.25 16h19.5c0-2.76-1.56-5.14-3.868-6.679"/>
+                        </svg>
+                    </div>
+                    <h3 class="lp-download-title">Android</h3>
+                    <p class="lp-download-desc">
+                        App completo com GPS em tempo real.<br />
+                        Rastreamento de viagens, checklists e notificações push.
+                    </p>
+                    <div class="lp-download-chips">
+                        <span class="lp-chip lp-chip-green">Android 8+</span>
+                        <span class="lp-chip lp-chip-green">GPS</span>
+                        <span class="lp-chip lp-chip-green">APK direto</span>
+                    </div>
+                    @if (_androidApkUrl is not null)
+                    {
+                        <a href="@_androidApkUrl" download class="lp-btn-android-dl lp-btn-download">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+                            </svg>
+                            Baixar APK Android
+                        </a>
+                        <p class="lp-download-meta">Android 8.0+ · v@_androidVersion · APK</p>
+                        <p class="lp-download-apk-hint">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:4px;">
+                                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                            </svg>
+                            Habilite "Instalar apps desconhecidos" nas configurações do Android
+                        </p>
+                    }
+                    else
+                    {
+                        <button class="lp-btn-android-dl lp-btn-download" disabled>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+                            </svg>
+                            Em breve
+                        </button>
+                    }
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    @* ─── CTA FINAL ───────────────────────────────────────────── *@
+    <section class="lp-cta">
+        <div class="lp-container">
+            <div class="lp-cta-inner">
+                <h2 class="lp-cta-title">Pronto para otimizar sua frota?</h2>
+                <p class="lp-cta-sub">30 dias grátis com acesso completo. Sem cartão de crédito, sem compromisso.</p>
+                <div class="lp-cta-actions">
+                    <a href="/registro" class="lp-btn-white lp-btn-lg">Iniciar avaliação gratuita</a>
+                    <a href="/login" class="lp-btn-ghost-white lp-btn-lg">Já tenho conta</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* ─── FOOTER ──────────────────────────────────────────────── *@
+    <footer class="lp-footer">
+        <div class="lp-container">
+            <div class="lp-footer-inner">
+                <div class="lp-footer-brand">
+                    <div class="lp-brand">
+                        <img src="_content/Web.Shared/logo-primefrota.png" width="30" height="30" alt="Prime Frota" />
+                        <span class="lp-brand-text lp-brand-light">Prime <strong>Frota</strong></span>
+                    </div>
+                    <p class="lp-footer-tagline">Gestão inteligente de frotas</p>
+                </div>
+                <div class="lp-footer-links">
+                    <a href="#funcionalidades">Funcionalidades</a>
+                    <a href="#planos">Planos</a>
+                    <a href="#contato-empresarial">Contato</a>
+                    <a href="/login">Entrar</a>
+                    <a href="/registro">Cadastrar</a>
+                </div>
+            </div>
+            <div class="lp-footer-bottom">
+                <p>© @DateTime.Now.Year Prime Frota. Todos os direitos reservados.</p>
+            </div>
+        </div>
+    </footer>
+
+</div>
+
+<style>
+    .lp * { box-sizing: border-box; }
+    .lp { font-family: 'Google Sans', 'Roboto', -apple-system, sans-serif; color: #202124; }
+    .lp a { text-decoration: none; }
+    .lp-container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+    /* ── Buttons ── */
+    .lp-btn-primary {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        background: linear-gradient(135deg, #1a73e8, #1565C0); color: white;
+        border: none; border-radius: 50px; padding: 10px 24px;
+        font-weight: 600; font-size: 0.925rem; cursor: pointer;
+        transition: all 0.2s ease; text-decoration: none;
+        box-shadow: 0 2px 12px rgba(26,115,232,0.35);
+    }
+    .lp-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(26,115,232,0.45); }
+    .lp-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .lp-btn-outline {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        background: transparent; color: #1a73e8; border: 2px solid #1a73e8; border-radius: 50px;
+        padding: 8px 24px; font-weight: 600; font-size: 0.925rem; cursor: pointer;
+        transition: all 0.2s ease; text-decoration: none;
+    }
+    .lp-btn-outline:hover { background: #e8f0fe; }
+    .lp-btn-ghost { color: #1a73e8; font-weight: 600; padding: 8px 16px; border-radius: 50px; transition: background 0.2s; }
+    .lp-btn-ghost:hover { background: #e8f0fe; }
+    .lp-btn-lg { padding: 14px 32px; font-size: 1rem; }
+    .lp-btn-white {
+        display: inline-flex; align-items: center; gap: 8px; background: white; color: #1a73e8;
+        border: none; border-radius: 50px; padding: 14px 32px; font-weight: 700; font-size: 1rem;
+        cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 16px rgba(0,0,0,0.15); text-decoration: none;
+    }
+    .lp-btn-white:hover { transform: translateY(-1px); box-shadow: 0 4px 24px rgba(0,0,0,0.2); }
+    .lp-btn-ghost-white {
+        display: inline-flex; align-items: center; color: white; border: 2px solid rgba(255,255,255,0.6);
+        border-radius: 50px; padding: 12px 32px; font-weight: 600; font-size: 1rem;
+        transition: all 0.2s; text-decoration: none;
+    }
+    .lp-btn-ghost-white:hover { background: rgba(255,255,255,0.15); border-color: white; }
+    .lp-btn-download { display: flex; width: 100%; margin-top: 20px; padding: 12px 24px; font-size: 0.95rem; }
+    .lp-download-meta { font-size: 0.75rem; color: #9aa0a6; margin: 8px 0 0; text-align: center; }
+
+    /* ── Badge ── */
+    .lp-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: #e8f0fe; color: #1a73e8; border-radius: 50px;
+        padding: 6px 16px; font-size: 0.85rem; font-weight: 600; margin-bottom: 16px;
+    }
+
+    /* ── Brand ── */
+    .lp-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .lp-brand-text { font-size: 1.25rem; color: #202124; font-weight: 400; letter-spacing: -0.3px; }
+    .lp-brand-text strong { font-weight: 800; color: #1a73e8; }
+    .lp-brand-light .lp-brand-text { color: rgba(255,255,255,0.85); }
+    .lp-brand-light .lp-brand-text strong { color: white; }
+
+    /* ── Navbar ── */
+    .lp-nav {
+        position: sticky; top: 0; z-index: 100;
+        background: rgba(255,255,255,0.92); backdrop-filter: blur(20px);
+        border-bottom: 1px solid rgba(0,0,0,0.06);
+    }
+    .lp-nav-inner { display: flex; align-items: center; gap: 24px; height: 64px; }
+    .lp-nav-links { display: flex; align-items: center; gap: 4px; flex: 1; justify-content: center; }
+    .lp-nav-links a {
+        color: #5f6368; font-weight: 500; padding: 8px 16px; border-radius: 50px;
+        transition: all 0.2s; font-size: 0.925rem;
+    }
+    .lp-nav-links a:hover { background: #f1f3f4; color: #202124; }
+    .lp-nav-ctas { display: flex; align-items: center; gap: 8px; }
+
+    /* ── Hero ── */
+    .lp-hero {
+        background: linear-gradient(145deg, #1a73e8 0%, #0d47a1 50%, #1565C0 100%);
+        padding: 80px 0 0; position: relative; overflow: hidden;
+    }
+    .lp-hero::before {
+        content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+        background: radial-gradient(ellipse at 60% 40%, rgba(255,255,255,0.06) 0%, transparent 60%);
+        pointer-events: none;
+    }
+    .lp-hero-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; padding-bottom: 60px; }
+    .lp-hero-content { color: white; }
+    .lp-hero .lp-badge { background: rgba(255,255,255,0.18); color: white; }
+    .lp-hero-title {
+        font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 800;
+        line-height: 1.1; letter-spacing: -1.5px; margin: 0 0 20px;
+    }
+    .lp-gradient-text {
+        background: linear-gradient(90deg, #a8d4ff, #e8f0fe);
+        -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .lp-hero-sub { font-size: 1.1rem; line-height: 1.65; color: rgba(255,255,255,0.82); margin: 0 0 32px; }
+    .lp-hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .lp-hero .lp-btn-outline { color: white; border-color: rgba(255,255,255,0.6); }
+    .lp-hero .lp-btn-outline:hover { background: rgba(255,255,255,0.12); border-color: white; }
+    .lp-hero-note { font-size: 0.82rem; color: rgba(255,255,255,0.55); }
+
+    /* Hero visual */
+    .lp-hero-visual {
+        display: flex; align-items: center; justify-content: center;
+        perspective: 1200px;
+    }
+    .lp-hero-screen {
+        width: 115%;
+        margin-left: -8%;
+        border-radius: 16px;
+        background: #1a1d2e;
+        box-shadow:
+            0 0 0 1px rgba(255,255,255,0.10),
+            0 40px 100px rgba(0,0,0,0.55),
+            0 0 80px rgba(26,115,232,0.30),
+            inset 0 1px 0 rgba(255,255,255,0.12);
+        transform: perspective(1000px) rotateY(-8deg) rotateX(2deg);
+        transform-origin: right center;
+        transition: transform 0.4s ease;
+        animation: lp-float 6s ease-in-out infinite;
+        position: relative;
+        overflow: hidden;
+    }
+    .lp-hero-screen:hover {
+        transform: perspective(1000px) rotateY(-3deg) rotateX(1deg);
+    }
+    @@keyframes lp-float {
+        0%, 100% { transform: perspective(1000px) rotateY(-8deg) rotateX(2deg) translateY(0); }
+        50%       { transform: perspective(1000px) rotateY(-8deg) rotateX(2deg) translateY(-10px); }
+    }
+    .lp-screen-chrome {
+        display: flex; align-items: center; gap: 8px;
+        padding: 10px 14px;
+        background: #12151f;
+        border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .lp-screen-dots { display: flex; gap: 6px; }
+    .lp-screen-dots span {
+        display: block; width: 10px; height: 10px; border-radius: 50%;
+    }
+    .lp-screen-dots span:nth-child(1) { background: #ff5f57; }
+    .lp-screen-dots span:nth-child(2) { background: #febc2e; }
+    .lp-screen-dots span:nth-child(3) { background: #28c840; }
+    .lp-screen-bar {
+        flex: 1; height: 8px; border-radius: 4px;
+        background: rgba(255,255,255,0.08);
+        margin-left: 4px;
+    }
+    .lp-screen-body { position: relative; line-height: 0; }
+    .lp-hero-img { width: 100%; display: block; }
+    .lp-screen-reflection {
+        position: absolute; inset: 0; pointer-events: none;
+        background: linear-gradient(120deg, rgba(255,255,255,0.06) 0%, transparent 50%);
+        border-radius: 0 0 16px 16px;
+    }
+    .lp-hero-mock {
+        background: #1e1e2e; border-radius: 16px; overflow: hidden;
+        box-shadow: 0 24px 64px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.08);
+    }
+    .lp-mock-topbar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; background: #2a2a3e; }
+    .lp-mock-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .lp-mock-body { display: flex; }
+    .lp-mock-sidebar {
+        width: 52px; background: #252535; padding: 12px 8px;
+        display: flex; flex-direction: column; gap: 8px; min-height: 220px;
+    }
+    .lp-mock-nav-item { height: 32px; border-radius: 8px; background: rgba(255,255,255,0.07); }
+    .lp-mock-nav-item.active { background: rgba(26,115,232,0.4); }
+    .lp-mock-content { flex: 1; padding: 12px; }
+    .lp-mock-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .lp-mock-card { height: 52px; border-radius: 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.04); }
+    .lp-mock-chart { height: 90px; border-radius: 8px; background: linear-gradient(135deg, rgba(26,115,232,0.2), rgba(66,165,245,0.1)); border: 1px solid rgba(26,115,232,0.2); }
+    .lp-placeholder-hint { text-align: center; font-size: 0.72rem; color: rgba(255,255,255,0.25); margin-top: 10px; }
+    .lp-hero-wave { line-height: 0; }
+    .lp-hero-wave svg { width: 100%; display: block; }
+
+    /* ── Social proof ── */
+    .lp-proof { padding: 36px 0; text-align: center; background: #f8f9fa; }
+    .lp-proof-label { font-size: 0.8rem; color: #9aa0a6; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; margin-bottom: 16px; }
+    .lp-proof-badges { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .lp-proof-badge {
+        display: flex; align-items: center; gap: 6px; background: white;
+        border: 1px solid #e0e0e0; border-radius: 50px; padding: 8px 18px;
+        font-size: 0.875rem; font-weight: 500; color: #5f6368; box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+
+    /* ── Sections ── */
+    .lp-section { padding: 80px 0; }
+    .lp-bg-alt { background: #f8f9fa; }
+    .lp-section-header { text-align: center; margin-bottom: 56px; }
+    .lp-section-title { font-size: clamp(1.75rem, 3vw, 2.5rem); font-weight: 800; letter-spacing: -1px; color: #202124; margin: 0 0 12px; }
+    .lp-section-sub { font-size: 1.05rem; color: #5f6368; max-width: 540px; margin: 0 auto; line-height: 1.6; }
+
+    /* ── Features ── */
+    .lp-features-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px; }
+    .lp-feature-card {
+        background: white; border-radius: 20px; padding: 28px 24px;
+        border: 1px solid #e8eaed; transition: all 0.25s ease;
+    }
+    .lp-feature-card:hover { transform: translateY(-3px); box-shadow: 0 8px 32px rgba(0,0,0,0.08); border-color: #c5d8fb; }
+    .lp-feature-icon-wrap {
+        width: 52px; height: 52px; border-radius: 14px; background: #e8f0fe;
+        display: flex; align-items: center; justify-content: center; margin-bottom: 16px; font-size: 24px;
+    }
+    .lp-feature-title { font-size: 1rem; font-weight: 700; color: #202124; margin: 0 0 8px; }
+    .lp-feature-desc { font-size: 0.875rem; color: #5f6368; line-height: 1.55; margin: 0; }
+
+    /* ── Stats ── */
+    .lp-stats { background: linear-gradient(135deg, #1a73e8, #0d47a1); padding: 60px 0; }
+    .lp-stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; text-align: center; }
+    .lp-stat { display: flex; flex-direction: column; gap: 6px; }
+    .lp-stat-num { font-size: 2rem; font-weight: 800; color: white; letter-spacing: -1px; }
+    .lp-stat-lbl { font-size: 0.875rem; color: rgba(255,255,255,0.7); font-weight: 500; }
+
+    /* ── Trial banner ── */
+    .lp-trial-banner {
+        display: flex; align-items: center; justify-content: space-between; gap: 24px;
+        background: linear-gradient(135deg, #e8f0fe, #d2e3fc);
+        border: 2px solid #c5d8fb; border-radius: 20px; padding: 28px 36px; margin-bottom: 32px;
+        flex-wrap: wrap;
+    }
+    .lp-trial-left { display: flex; flex-direction: column; gap: 6px; }
+    .lp-trial-tag {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: #1a73e8; color: white; border-radius: 50px;
+        padding: 4px 14px; font-size: 0.8rem; font-weight: 700;
+        width: fit-content; margin-bottom: 4px;
+    }
+    .lp-trial-title { font-size: 1.25rem; color: #202124; margin: 0; }
+    .lp-trial-title strong { color: #1a73e8; }
+    .lp-trial-sub { font-size: 0.875rem; color: #5f6368; margin: 0; }
+
+    /* ── Plans ── */
+    .lp-plans-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; align-items: start; }
+    .lp-plan {
+        background: white; border-radius: 24px; border: 2px solid #e8eaed;
+        padding: 32px 28px; position: relative; transition: all 0.25s ease;
+        display: flex; flex-direction: column;
+    }
+    .lp-plan:hover { box-shadow: 0 8px 32px rgba(0,0,0,0.08); }
+    .lp-plan-featured { border-color: #1a73e8; box-shadow: 0 8px 32px rgba(26,115,232,0.2); transform: scale(1.03); }
+    .lp-plan-badge {
+        position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
+        background: linear-gradient(135deg, #1a73e8, #1565C0); color: white;
+        font-size: 0.78rem; font-weight: 700; padding: 5px 16px; border-radius: 50px; white-space: nowrap;
+    }
+    .lp-plan-header { margin-bottom: 24px; }
+    .lp-plan-name { font-size: 1.25rem; font-weight: 700; color: #202124; margin: 0 0 12px; }
+    .lp-plan-price { display: flex; align-items: baseline; gap: 4px; margin-bottom: 8px; }
+    .lp-plan-price-val { font-size: 2.2rem; font-weight: 800; color: #1a73e8; letter-spacing: -1px; }
+    .lp-plan-price-per { font-size: 0.925rem; color: #9aa0a6; font-weight: 500; }
+    .lp-plan-desc { font-size: 0.875rem; color: #5f6368; line-height: 1.5; margin: 0; }
+    .lp-plan-list { list-style: none; padding: 0; margin: 0 0 28px; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+    .lp-plan-list li { display: flex; align-items: center; gap: 10px; font-size: 0.875rem; color: #202124; }
+    .lp-plan-item-off { color: #9aa0a6 !important; }
+    .lp-plan-check {
+        font-size: 0.75rem; font-weight: 800; width: 20px; height: 20px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        background: #e8f0fe; color: #1a73e8;
+    }
+    .lp-plan-item-off .lp-plan-check { background: #f1f3f4; color: #9aa0a6; }
+    .lp-plan-cta {
+        display: flex; justify-content: center; text-align: center;
+        padding: 13px 24px; border-radius: 50px; font-weight: 600; font-size: 0.925rem;
+        width: 100%; transition: all 0.2s;
+    }
+
+    /* ── Download ── */
+    .lp-download-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+    .lp-download-card {
+        background: white; border-radius: 24px; border: 1px solid #e8eaed;
+        padding: 40px 36px; text-align: center; transition: all 0.25s ease;
+    }
+    .lp-download-card:hover { box-shadow: 0 8px 32px rgba(0,0,0,0.08); border-color: #c5d8fb; transform: translateY(-2px); }
+    .lp-download-img {
+        width: 120px; height: 120px; border-radius: 20px; margin: 0 auto 24px;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .lp-download-windows { background: linear-gradient(135deg, #0078d4, #1a73e8); }
+    .lp-download-android { background: linear-gradient(135deg, #1e8e3e, #34a853); }
+    .lp-download-mobile  { background: linear-gradient(135deg, #1a73e8, #4285f4); }
+    .lp-download-title { font-size: 1.4rem; font-weight: 800; margin: 0 0 12px; }
+    .lp-download-desc { color: #5f6368; line-height: 1.6; margin: 0; font-size: 0.925rem; }
+    .lp-download-chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+    .lp-chip { background: #e8f0fe; color: #1a73e8; border-radius: 50px; padding: 4px 12px; font-size: 0.78rem; font-weight: 600; }
+    .lp-chip-green { background: #e6f4ea; color: #1e8e3e; }
+    .lp-btn-android-dl {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: linear-gradient(135deg, #1e8e3e, #34a853); color: white;
+        border: none; border-radius: 50px; padding: 12px 24px; font-size: 0.95rem;
+        font-weight: 700; cursor: pointer; text-decoration: none; transition: all 0.2s;
+        justify-content: center;
+    }
+    .lp-btn-android-dl:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(30,142,62,0.35); }
+    .lp-btn-android-dl:disabled { opacity: 0.55; cursor: not-allowed; transform: none; filter: none; box-shadow: none; }
+    .lp-download-apk-hint {
+        font-size: 0.75rem; color: #9aa0a6; margin: 10px 0 0;
+        text-align: center; line-height: 1.4;
+    }
+    .lp-download-store-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+    .lp-btn-store {
+        display: inline-flex; align-items: center; gap: 8px;
+        border: none; border-radius: 50px; padding: 11px 22px; font-size: 0.9rem;
+        font-weight: 600; cursor: pointer; transition: all 0.2s;
+    }
+    .lp-btn-store:disabled { opacity: 0.55; cursor: not-allowed; }
+    .lp-btn-android { background: #34a853; color: white; }
+    .lp-btn-ios { background: #1a1a1a; color: white; }
+
+    /* ── CTA ── */
+    .lp-cta { background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%); padding: 80px 0; }
+    .lp-cta-inner { text-align: center; }
+    .lp-cta-title { font-size: clamp(1.75rem, 3vw, 2.5rem); font-weight: 800; color: white; letter-spacing: -1px; margin: 0 0 16px; }
+    .lp-cta-sub { font-size: 1.1rem; color: rgba(255,255,255,0.8); margin: 0 0 36px; }
+    .lp-cta-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+    /* ── Footer ── */
+    .lp-footer { background: #0d1b2a; padding: 48px 0 24px; }
+    .lp-footer-inner { display: flex; justify-content: space-between; align-items: flex-start; gap: 32px; margin-bottom: 36px; }
+    .lp-footer-tagline { color: rgba(255,255,255,0.45); font-size: 0.875rem; margin: 8px 0 0; }
+    .lp-footer-links { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; }
+    .lp-footer-links a { color: rgba(255,255,255,0.55); font-size: 0.875rem; font-weight: 500; transition: color 0.2s; }
+    .lp-footer-links a:hover { color: white; }
+    .lp-footer-bottom { border-top: 1px solid rgba(255,255,255,0.08); padding-top: 20px; text-align: center; }
+    .lp-footer-bottom p { color: rgba(255,255,255,0.3); font-size: 0.8rem; margin: 0; }
+
+    /* ── Plano Enterprise ── */
+    .lp-plan-enterprise { border-color: #0d47a1; background: linear-gradient(145deg, #fff, #f0f4ff); }
+    .lp-plan-badge-enterprise {
+        background: linear-gradient(135deg, #0d47a1, #1a73e8);
+    }
+    .lp-plan-price-consult { margin-bottom: 8px; }
+    .lp-plan-consult-label { display: block; font-size: 1.35rem; font-weight: 800; color: #0d47a1; letter-spacing: -0.5px; }
+    .lp-plan-consult-sub { display: block; font-size: 0.8rem; color: #9aa0a6; margin-top: 2px; }
+    .lp-btn-enterprise {
+        display: flex; justify-content: center; align-items: center; gap: 8px;
+        background: linear-gradient(135deg, #0d47a1, #1a73e8); color: white;
+        border: none; border-radius: 50px; padding: 13px 24px;
+        font-weight: 700; font-size: 0.925rem; cursor: pointer; width: 100%;
+        transition: all 0.2s; box-shadow: 0 4px 16px rgba(13,71,161,0.3);
+    }
+    .lp-btn-enterprise:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(13,71,161,0.4); }
+
+    /* ── Formulário de contato ── */
+    .lp-contact-form-wrap {
+        margin-top: 40px; animation: lp-slide-down 0.35s ease;
+    }
+    @@keyframes lp-slide-down {
+        from { opacity: 0; transform: translateY(-12px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+    .lp-contact-form-inner {
+        background: white; border-radius: 24px; border: 2px solid #1a73e8;
+        padding: 40px 48px; max-width: 780px; margin: 0 auto;
+        box-shadow: 0 12px 48px rgba(26,115,232,0.12);
+        position: relative;
+    }
+    .lp-contact-form-header { margin-bottom: 28px; padding-right: 32px; }
+    .lp-contact-form-title { font-size: 1.5rem; font-weight: 800; color: #202124; margin: 0 0 8px; letter-spacing: -0.5px; }
+    .lp-contact-form-sub { font-size: 0.925rem; color: #5f6368; margin: 0; line-height: 1.55; }
+    .lp-contact-close {
+        position: absolute; top: 20px; right: 20px;
+        background: #f1f3f4; border: none; border-radius: 50%; width: 32px; height: 32px;
+        font-size: 0.85rem; cursor: pointer; color: #5f6368;
+        display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+    }
+    .lp-contact-close:hover { background: #e8eaed; color: #202124; }
+    .lp-contact-fields { display: flex; flex-direction: column; gap: 16px; }
+    .lp-contact-field-group { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .lp-contact-field { display: flex; flex-direction: column; gap: 6px; }
+    .lp-contact-field label { font-size: 0.85rem; font-weight: 600; color: #202124; }
+    .lp-input {
+        border: 1.5px solid #e8eaed; border-radius: 12px; padding: 11px 14px;
+        font-size: 0.925rem; font-family: inherit; color: #202124;
+        outline: none; transition: border-color 0.2s, box-shadow 0.2s; width: 100%;
+        background: #fafafa;
+    }
+    .lp-input:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,0.12); background: white; }
+    .lp-textarea { resize: vertical; min-height: 80px; }
+    .lp-contact-submit { width: 100%; justify-content: center; margin-top: 4px; gap: 10px; }
+    .lp-input-error { border-color: #d93025 !important; box-shadow: 0 0 0 3px rgba(217,48,37,0.12) !important; }
+    .lp-field-error { font-size: 0.78rem; color: #d93025; margin-top: 3px; display: block; }
+    .lp-spinner {
+        width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.35);
+        border-top-color: white; border-radius: 50%;
+        animation: lp-spin 0.7s linear infinite; flex-shrink: 0;
+    }
+    @@keyframes lp-spin { to { transform: rotate(360deg); } }
+    .lp-contact-success {
+        text-align: center; padding: 24px 0;
+    }
+    .lp-contact-success-icon {
+        width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, #34a853, #0f9d58);
+        color: white; font-size: 1.8rem; font-weight: 800; display: flex; align-items: center;
+        justify-content: center; margin: 0 auto 20px;
+    }
+    .lp-contact-success h3 { font-size: 1.4rem; font-weight: 800; color: #202124; margin: 0 0 8px; }
+    .lp-contact-success p { color: #5f6368; margin: 0; font-size: 0.95rem; }
+
+    /* ── Responsivo ── */
+    @@media (max-width: 960px) {
+        .lp-hero-inner { grid-template-columns: 1fr; text-align: center; }
+        .lp-hero-actions { justify-content: center; }
+        .lp-plans-grid { grid-template-columns: 1fr; max-width: 440px; margin: 0 auto; }
+        .lp-plan-featured { transform: none; }
+        .lp-download-grid { grid-template-columns: 1fr; max-width: 480px; margin: 0 auto; }
+        .lp-stats-grid { grid-template-columns: repeat(2, 1fr); }
+        .lp-nav-links { display: none; }
+        .lp-footer-inner { flex-direction: column; }
+        .lp-trial-banner { flex-direction: column; text-align: center; }
+        .lp-trial-tag { margin: 0 auto 4px; }
+
+        /* Hero screen — remove perspectiva 3D no tablet/mobile */
+        .lp-hero-screen {
+            width: 100%;
+            margin-left: 0;
+            transform: none !important;
+            animation: lp-float-flat 6s ease-in-out infinite;
+        }
+        @@keyframes lp-float-flat {
+            0%, 100% { transform: translateY(0); }
+            50%       { transform: translateY(-8px); }
+        }
+        .lp-hero-visual { margin-top: 32px; }
+
+        /* Formulário de contato — campo em coluna única */
+        .lp-contact-field-group { grid-template-columns: 1fr; }
+        .lp-contact-form-inner { padding: 32px 28px; }
+    }
+    @@media (max-width: 600px) {
+        .lp-stats-grid { grid-template-columns: 1fr 1fr; }
+        .lp-hero-title { font-size: 1.9rem; }
+        .lp-section { padding: 60px 0; }
+        .lp-nav-ctas .lp-btn-ghost { display: none; }
+
+        /* Hero screen — mais compacto no mobile */
+        .lp-screen-chrome { padding: 8px 10px; }
+        .lp-screen-dots span { width: 8px; height: 8px; }
+        .lp-contact-form-inner { padding: 24px 18px; }
+        .lp-contact-form-title { font-size: 1.2rem; }
+    }
+</style>
+
+@code {
+    // Versão atual do instalador disponível para download.
+    // Atualizar após cada novo build (publish-windows.ps1).
+    private const string WindowsSetupFile    = "PrimeFreota-Windows-Setup-1.0.0.zip";
+    private const string WindowsSetupVersion = "1.0.0";
+    private const string AndroidApkFile      = "PrimeFrota-Android-1.0.0.apk";
+    private const string AndroidApkVersion   = "1.0.0";
+
+    private string? _windowsSetupUrl;
+    private string  _windowsVersion = WindowsSetupVersion;
+    private string? _androidApkUrl;
+    private string  _androidVersion = AndroidApkVersion;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (state.User.Identity?.IsAuthenticated == true)
+            Navigation.NavigateTo("/dashboard");
+
+        // Verifica se o instalador Windows já foi publicado no wwwroot/downloads.
+        var windowsPath = Path.Combine(HostEnv.WebRootPath, "downloads", WindowsSetupFile);
+        if (File.Exists(windowsPath))
+        {
+            _windowsSetupUrl = $"downloads/{WindowsSetupFile}";
+            _windowsVersion  = WindowsSetupVersion;
+        }
+
+        // Verifica se o APK Android já foi publicado no wwwroot/downloads.
+        var androidPath = Path.Combine(HostEnv.WebRootPath, "downloads", AndroidApkFile);
+        if (File.Exists(androidPath))
+        {
+            _androidApkUrl  = $"downloads/{AndroidApkFile}";
+            _androidVersion = AndroidApkVersion;
+        }
+    }
+
+    private async Task EnviarContatoAsync()
+    {
+        // Valida campos
+        _erroNome      = string.IsNullOrWhiteSpace(_contatoNome);
+        _erroEmail     = string.IsNullOrWhiteSpace(_contatoEmail);
+        _emailInvalido = !_erroEmail && !EmailValido(_contatoEmail);
+        _erroTelefone  = string.IsNullOrWhiteSpace(_contatoTelefone) || _contatoTelefone.Length < 14;
+
+        if (_erroNome || _erroEmail || _emailInvalido || _erroTelefone)
+            return;
+
+        _enviandoContato = true;
+        StateHasChanged();
+
+        try
+        {
+            var dto = new ContatoLeadDto(
+                _contatoNome.Trim(),
+                _contatoEmail.Trim(),
+                _contatoTelefone.Trim(),
+                _contatoVeiculos,
+                _contatoMensagem.Trim());
+
+            var apiBase = Configuration["Api:BaseUrl"] ?? Navigation.BaseUri;
+            using var http = new HttpClient();
+            http.BaseAddress = new Uri(apiBase.TrimEnd('/') + "/");
+            await http.PostAsJsonAsync("api/contato", dto);
+        }
+        catch { /* log já feito no servidor */ }
+        finally
+        {
+            _enviandoContato = false;
+            // Limpa e exibe sucesso independente do resultado
+            _contatoNome      = string.Empty;
+            _contatoEmail     = string.Empty;
+            _contatoTelefone  = string.Empty;
+            _contatoVeiculos  = 50;
+            _contatoMensagem  = string.Empty;
+            _contatoEnviado   = true;
+        }
+    }
+
+    private record ContatoLeadDto(string Nome, string Email, string Telefone, int QtdVeiculos, string Mensagem);
+
+    private record FeatureItem(string Emoji, string Title, string Desc);
+    private record PlanItem(string Label, bool Ok);
+    private record PlanInfo(string Name, int Price, string Desc, bool Featured, List<PlanItem> Items, string Slug = "", bool IsEnterprise = false);
+
+    // Formulário de contato — plano Empresarial
+    private bool _showContactForm = true;
+    private bool _contatoEnviado;
+    private bool _enviandoContato;
+    private string _contatoNome       = string.Empty;
+    private string _contatoEmail      = string.Empty;
+    private string _contatoTelefone   = string.Empty;
+    private int    _contatoVeiculos   = 50;
+    private string _contatoMensagem   = string.Empty;
+
+    // Validação
+    private bool _erroNome;
+    private bool _erroEmail;
+    private bool _erroTelefone;
+    private bool _emailInvalido;
+
+    private static bool EmailValido(string email) {
+        if (string.IsNullOrWhiteSpace(email)) return false;
+        var at = email.IndexOf('@');
+        return at > 0 && email.LastIndexOf('.') > at + 1;
+    }
+
+    private void AplicarMascaraTelefone(string? valor) {
+        var digits = new string((valor ?? string.Empty).Where(char.IsDigit).ToArray());
+        if (digits.Length > 11) digits = digits[..11];
+        _contatoTelefone = digits.Length switch {
+            0     => string.Empty,
+            <= 2  => $"({digits}",
+            <= 6  => $"({digits[..2]}) {digits[2..]}",
+            <= 10 => $"({digits[..2]}) {digits[2..6]}-{digits[6..]}",
+            _     => $"({digits[..2]}) {digits[2..7]}-{digits[7..]}"
+        };
+        _erroTelefone = false;
+    }
+
+    private readonly List<FeatureItem> _features =
+    [
+        new("🚗", "Controle de Veículos",
+            "Cadastre e gerencie toda a frota: dados, documentos, alertas de vencimento de IPVA, licenciamento e seguro."),
+        new("👤", "Gestão de Motoristas",
+            "Controle CNH, validade, score de comportamento e histórico de viagens de cada motorista."),
+        new("🔧", "Manutenção Preventiva",
+            "Registre revisões, troque peças, programe manutenções e evite paradas não planejadas."),
+        new("⛽", "Controle de Abastecimento",
+            "Registre abastecimentos, monitore consumo e identifique desvios de combustível por veículo."),
+        new("🗺️", "Viagens e Entregas",
+            "Planeje e registre rotas, distâncias, tempo de viagem e entregas realizadas."),
+        new("📋", "Checklists Diários",
+            "Crie roteiros de inspeção e colete a confirmação dos motoristas antes de cada saída."),
+        new("🏆", "Score de Motoristas",
+            "Avalie o comportamento de cada motorista com pontuação baseada em multas, acidentes e consumo."),
+        new("📊", "Relatórios e Custos",
+            "Dashboards completos, exportação em Excel e relatórios de custo por veículo e por período."),
+        new("🔔", "Alertas Inteligentes",
+            "Receba notificações automáticas de vencimentos, manutenções atrasadas e irregularidades."),
+        new("🚦", "Multas e Infrações",
+            "Registre multas, vincule ao motorista responsável e acompanhe o status de pagamento."),
+        new("🔩", "Controle de Pneus",
+            "Gerencie rodízio, desgaste, vida útil e estoque de pneus da frota."),
+        new("📍", "Rastreamento GPS",
+            "Acompanhe a localização dos veículos em tempo real com histórico de rotas e pontos de parada."),
+    ];
+
+    private readonly List<PlanInfo> _plans =
+    [
+        new("Essencial", 79, "Para pequenas frotas que precisam de controle total", false,
+        [
+            new("Até 10 veículos", true),
+            new("Até 5 usuários", true),
+            new("Até 25 motoristas", true),
+            new("Todos os módulos", true),
+            new("Relatórios e exportação Excel/PDF", true),
+            new("Alertas automáticos", true),
+            new("Score de motoristas", true),
+            new("Rastreamento GPS", true),
+            new("Suporte por e-mail", true),
+            new("Suporte prioritário", false),
+        ], "Essencial"),
+        new("Profissional", 149, "Para frotas em crescimento que precisam de controle total", true,
+        [
+            new("Até 200 veículos", true),
+            new("Até 50 usuários", true),
+            new("Até 500 motoristas", true),
+            new("Todos os módulos", true),
+            new("Relatórios e exportação Excel/PDF", true),
+            new("Alertas automáticos", true),
+            new("Score de motoristas", true),
+            new("Rastreamento GPS", true),
+            new("Suporte prioritário", true),
+            new("Suporte 24/7 dedicado", false),
+        ], "Profissional"),
+        new("Empresarial", 279, "Solução completa para grandes frotas com atendimento dedicado", false,
+        [
+            new("Até 300 veículos", true),
+            new("Até 100 usuários", true),
+            new("Até 1000 motoristas", true),
+            new("Todos os módulos", true),
+            new("Relatórios e exportação Excel/PDF", true),
+            new("Alertas automáticos", true),
+            new("Score de motoristas", true),
+            new("Rastreamento GPS", true),
+            new("Suporte 24/7 dedicado", true),
+        ], "Empresarial", IsEnterprise: true),
+    ];
+}

@@ -1,0 +1,419 @@
+/* ==========================================
+   FROTA - Modern App Theme (Material 3)
+   ========================================== */
+
+/* Reset & Base */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Google Sans', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+}
+
+/* Scrollbar moderna e discreta */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.15);
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 0, 0, 0.25);
+}
+
+/* Loading spinner */
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ==========================================
+   MudBlazor Overrides - Material 3 Style
+   ========================================== */
+
+/* Cards com bordas mais suaves */
+.mud-card {
+    border-radius: 20px !important;
+    border: 1px solid var(--mud-palette-divider);
+    box-shadow: none !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mud-card:hover {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Paper */
+.mud-paper {
+    transition: box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+/* Botoes arredondados */
+.mud-button-root {
+    border-radius: 14px !important;
+    text-transform: none !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.2px;
+}
+
+.mud-fab {
+    border-radius: 16px !important;
+}
+
+/* Inputs com bordas suaves */
+.mud-input-outlined .mud-input-outlined-border {
+    border-radius: 14px !important;
+}
+
+/* NavLinks estilo pill */
+.mud-nav-link {
+    border-radius: 14px !important;
+    margin: 2px 4px !important;
+    transition: all 0.2s ease !important;
+    font-weight: 500 !important;
+}
+
+.mud-nav-link:hover {
+    background: var(--mud-palette-primary-hover) !important;
+}
+
+/* ── Estado ativo — pill limpo, sem borda lateral ── */
+
+/* Neutraliza o active nativo do MudBlazor (borda inline-end e background padrão) */
+.mud-navmenu .mud-nav-link.active:not(.mud-nav-link-disabled) {
+    background-color: transparent !important;
+    border-inline-end: none !important;
+}
+
+/* Nossa classe customizada: barra esquerda reta + fundo tintado */
+.frota-nav-active .mud-nav-link {
+    background: rgba(26, 115, 232, 0.12) !important;
+    border-left: 3px solid #1a73e8 !important;
+    border-radius: 0 14px 14px 0 !important;
+    color: #1a73e8 !important;
+    font-weight: 700 !important;
+}
+
+.frota-nav-active .mud-nav-link-icon {
+    color: #1a73e8 !important;
+}
+
+.frota-nav-active .mud-icon-root {
+    color: #1a73e8 !important;
+}
+
+/* Dark mode */
+.mud-dark .mud-navmenu .mud-nav-link.active:not(.mud-nav-link-disabled) {
+    background-color: transparent !important;
+    border-inline-end: none !important;
+}
+
+.mud-dark .frota-nav-active .mud-nav-link {
+    background: rgba(138, 180, 248, 0.20) !important;
+    color: #8ab4f8 !important;
+}
+
+.mud-dark .frota-nav-active .mud-icon-root {
+    color: #8ab4f8 !important;
+}
+
+/* ── Mini Drawer (mud-drawer--closed + mud-drawer-mini) ──
+   MudBlazor usa > direto: .mud-drawer--closed.mud-drawer-mini>.mud-drawer-content>.mud-navmenu
+   Nosso wrapper div quebra essa cadeia — replicamos sem o >  */
+
+/* Oculta texto no mini fechado (inclui --initial para evitar flash no carregamento) */
+.mud-drawer--closed.mud-drawer-mini .mud-nav-link .mud-icon-root:first-child + .mud-nav-link-text,
+.mud-drawer--initial.mud-drawer-mini .mud-nav-link .mud-icon-root:first-child + .mud-nav-link-text {
+    display: none !important;
+}
+
+/* Centraliza o ícone no mini fechado */
+.mud-drawer--closed.mud-drawer-mini .mud-nav-link,
+.mud-drawer--initial.mud-drawer-mini .mud-nav-link {
+    justify-content: center !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
+.mud-drawer--closed.mud-drawer-mini .mud-nav-link-icon,
+.mud-drawer--initial.mud-drawer-mini .mud-nav-link-icon {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+}
+
+/* Chips modernos */
+.mud-chip {
+    border-radius: 10px !important;
+    font-weight: 600 !important;
+    font-size: 0.75rem !important;
+}
+
+/* Tables modernas */
+.mud-table {
+    border-radius: 20px !important;
+    overflow: hidden;
+    border: 1px solid var(--mud-palette-divider);
+    box-shadow: none !important;
+}
+
+.mud-table-head .mud-table-cell {
+    font-weight: 700 !important;
+    font-size: 0.75rem !important;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    opacity: 0.7;
+}
+
+.mud-table-row {
+    transition: background-color 0.15s ease !important;
+}
+
+/* Dialog moderno */
+.mud-dialog {
+    border-radius: 24px !important;
+}
+
+/* Snackbar moderno */
+.mud-snackbar {
+    border-radius: 14px !important;
+}
+
+/* Avatar */
+.mud-avatar {
+    font-weight: 700 !important;
+}
+
+/* Tabs */
+.mud-tabs-rounded {
+    border-radius: 14px !important;
+}
+
+/* ==========================================
+   Bottom Navigation Mobile
+   ========================================== */
+
+/* Exibido apenas em telas < 960px (md) */
+.frota-bottom-nav {
+    display: none;
+}
+
+@media (max-width: 959px) {
+    .frota-bottom-nav {
+        display: flex;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 60px;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border-top: 1px solid rgba(0, 0, 0, 0.07);
+        z-index: 1100;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        align-items: stretch;
+    }
+
+    .mud-dark .frota-bottom-nav {
+        background: rgba(36, 36, 38, 0.95);
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Empurra o conteúdo acima do bottom nav */
+    .mud-main-content {
+        padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+}
+
+.frota-bn-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    text-decoration: none;
+    color: var(--mud-palette-text-secondary, #5f6368);
+    transition: color 0.15s ease;
+    padding: 6px 4px;
+    min-width: 0;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.frota-bn-item.frota-bn-active {
+    color: #1a73e8;
+}
+
+.mud-dark .frota-bn-item.frota-bn-active {
+    color: #8ab4f8;
+}
+
+.frota-bn-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 24px;
+    border-radius: 12px;
+    transition: background-color 0.15s ease;
+}
+
+.frota-bn-item.frota-bn-active .frota-bn-icon {
+    background: rgba(26, 115, 232, 0.12);
+}
+
+.mud-dark .frota-bn-item.frota-bn-active .frota-bn-icon {
+    background: rgba(138, 180, 248, 0.20);
+}
+
+.frota-bn-label {
+    font-size: 0.62rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    line-height: 1.2;
+}
+
+.frota-bn-item.frota-bn-active .frota-bn-label {
+    font-weight: 700;
+}
+
+/* ==========================================
+   Skeleton loading suave
+   ========================================== */
+
+.mud-skeleton {
+    border-radius: 16px !important;
+}
+
+/* ==========================================
+   Utilitarios
+   ========================================== */
+
+.gap-4 {
+    gap: 16px;
+}
+
+/* ==========================================
+   Error UI
+   ========================================== */
+
+#blazor-error-ui {
+    color-scheme: light only;
+    background: #fce8e6;
+    color: #d93025;
+    bottom: 0;
+    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.1);
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: 12px 20px;
+    position: fixed;
+    width: 100%;
+    z-index: 2000;
+    border-radius: 16px 16px 0 0;
+    font-family: 'Google Sans', 'Roboto', sans-serif;
+    font-size: 0.875rem;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 16px;
+    top: 12px;
+}
+
+.blazor-error-boundary {
+    background: #fce8e6;
+    padding: 16px 20px;
+    color: #d93025;
+    border-radius: 16px;
+    font-family: 'Google Sans', 'Roboto', sans-serif;
+}
+
+.blazor-error-boundary::after {
+    content: "Ocorreu um erro."
+}
+
+/* ==========================================
+   Validacao de formularios
+   ========================================== */
+
+.valid.modified:not([type=checkbox]) {
+    outline: none;
+}
+
+.invalid {
+    outline: none;
+}
+
+.validation-message {
+    color: #d93025;
+    font-size: 0.75rem;
+    margin-top: 4px;
+}
+
+/* ==========================================
+   Safe Area (iOS)
+   ========================================== */
+
+.status-bar-safe-area {
+    display: none;
+}
+
+@supports (-webkit-touch-callout: none) {
+    .status-bar-safe-area {
+        display: flex;
+        position: sticky;
+        top: 0;
+        height: env(safe-area-inset-top);
+        background-color: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(20px);
+        width: 100%;
+        z-index: 1200;
+    }
+}
+
+/* ==========================================
+   Transicoes de pagina suaves
+   ========================================== */
+
+.mud-main-content {
+    animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ==========================================
+   Responsivo - esconder bottom nav em desktop
+   ========================================== */
+
+@media (min-width: 960px) {
+    .mud-main-content {
+        padding-bottom: 16px !important;
+    }
+}

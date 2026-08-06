@@ -1,0 +1,105 @@
+﻿@page "/score/motorista/{MotoristaId:guid}"
+@attribute [Authorize(Roles = "Admin,Administrativo")]
+@inject IScoreApiService ScoreApi
+@inject IMotoristaApiService MotoristaApi
+
+<PageHeader Title="Pontuação do Motorista" BreadcrumbItems="_breadcrumbs" />
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_score == null)
+{
+    <MudAlert Severity="Severity.Info">Nenhum score encontrado para este motorista.</MudAlert>
+}
+else
+{
+    <MudGrid>
+        <MudItem xs="12" md="4">
+            <MudCard Elevation="2" Style="border-radius: 16px;">
+                <MudCardContent Class="text-center">
+                    <MudText Typo="Typo.h6">@_score.NomeMotorista</MudText>
+                    <MudText Typo="Typo.h2" Color="@GetScoreColor(_score.ScoreMedio)" Class="my-3">
+                        @_score.ScoreMedio.ToString("F1")
+                    </MudText>
+                    <MudText Typo="Typo.caption">Pontuação Média</MudText>
+                    <MudDivider Class="my-3" />
+                    <MudStack Row="true" Justify="Justify.SpaceEvenly">
+                        <MudStack AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.h6">@_score.TotalViagens</MudText>
+                            <MudText Typo="Typo.caption">Viagens</MudText>
+                        </MudStack>
+                        <MudStack AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.h6" Color="Color.Success">@_score.MelhorScore.ToString("F1")</MudText>
+                            <MudText Typo="Typo.caption">Melhor</MudText>
+                        </MudStack>
+                        <MudStack AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.h6" Color="Color.Error">@_score.PiorScore.ToString("F1")</MudText>
+                            <MudText Typo="Typo.caption">Pior</MudText>
+                        </MudStack>
+                    </MudStack>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" md="8">
+            <MudCard Elevation="2" Style="border-radius: 16px;">
+                <MudCardHeader>
+                    <MudText Typo="Typo.h6">Histórico de Viagens</MudText>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudTable Items="@_score.Historico" Dense="true" Hover="true" Striped="true">
+                        <HeaderContent>
+                            <MudTh>Data</MudTh>
+                            <MudTh>Final</MudTh>
+                            <MudTh>Velocidade</MudTh>
+                            <MudTh>Frenagens</MudTh>
+                            <MudTh>Acelerações</MudTh>
+                            <MudTh>Rota</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@context.DataViagem.ToString("dd/MM/yyyy")</MudTd>
+                            <MudTd>
+                                <MudChip T="string" Color="@GetScoreColor(context.PontuacaoFinal)" Size="Size.Small">
+                                    @context.PontuacaoFinal.ToString("F1")
+                                </MudChip>
+                            </MudTd>
+                            <MudTd>@context.PontosVelocidade.ToString("F0")</MudTd>
+                            <MudTd>@context.PontosFreadas.ToString("F0")</MudTd>
+                            <MudTd>@context.PontosAceleracoes.ToString("F0")</MudTd>
+                            <MudTd>@context.PontosRota.ToString("F0")</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Score", null),
+        new BreadcrumbItem("Ranking", "/score/ranking"),
+        new BreadcrumbItem("Motorista", null, disabled: true)
+    ];
+
+    [Parameter] public Guid MotoristaId { get; set; }
+
+    private Application.DTOs.Score.ScoreMotoristaDto? _score;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _score = await ScoreApi.GetScoreMotoristaAsync(MotoristaId);
+        _loading = false;
+    }
+
+    private static Color GetScoreColor(double score) => score switch
+    {
+        >= 80 => Color.Success,
+        >= 60 => Color.Warning,
+        _ => Color.Error
+    };
+}

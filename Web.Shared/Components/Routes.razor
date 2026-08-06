@@ -1,0 +1,47 @@
+﻿@inject Web.Shared.Services.Auth.ITokenPersistenceService TokenPersistence
+@inject IServiceProvider ServiceProvider
+@inject NavigationManager Navigation
+@using Microsoft.Extensions.DependencyInjection
+@using MudBlazor
+@using System.Reflection
+@using Web.Shared.Routing
+
+@if (!_initialized) {
+    <MudProgressCircular Indeterminate="true" Style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%)" />
+} else {
+    <CascadingAuthenticationState>
+        <Router AppAssembly="typeof(Routes).Assembly"
+                AdditionalAssemblies="_additionalAssemblies"
+                NotFoundPage="typeof(Pages.NotFound)">
+            <Found Context="routeData">
+                <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+                    <NotAuthorized>
+                        <RedirectToLogin />
+                    </NotAuthorized>
+                </AuthorizeRouteView>
+                <FocusOnNavigate RouteData="routeData" Selector="h1" />
+            </Found>
+        </Router>
+    </CascadingAuthenticationState>
+}
+
+@code {
+    private bool _initialized;
+    private IEnumerable<Assembly> _additionalAssemblies = [];
+
+    protected override async Task OnInitializedAsync() {
+        // Carrega assemblies extras registrados pelo projeto host (ex: Web.Browser).
+        // MAUI não registra IRouteAssemblyProvider → lista vazia, sem impacto.
+        var provider = ServiceProvider.GetService<IRouteAssemblyProvider>();
+        _additionalAssemblies = provider?.GetAdditionalAssemblies() ?? [];
+
+        await TokenPersistence.RestoreTokensAsync();
+        _initialized = true;
+
+        // No MAUI não existe LandingPage — redireciona "/" para login.
+        // O Login.razor cuida de redirecionar para /dashboard se já autenticado.
+        if (provider == null && new Uri(Navigation.Uri).AbsolutePath is "/" or "") {
+            Navigation.NavigateTo("/login", replace: true);
+        }
+    }
+}

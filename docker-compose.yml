@@ -1,0 +1,166 @@
+services:
+  api:
+    image: ${FROTA_API_IMAGE:-ghcr.io/wesleimoreira/frota-api:latest}
+    container_name: frota_api
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+          cpus: '0.75'
+        reservations:
+          memory: 256M
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__DefaultConnection=${DB_CONNECTION}
+      - Jwt__Key=${JWT_KEY}
+      - SeedAdmin__Email=${SEED_ADMIN_EMAIL}
+      - SeedAdmin__Password=${SEED_ADMIN_PASSWORD}
+      - Master__Email=${MASTER_EMAIL}
+      - Master__Password=${MASTER_PASSWORD}
+      - Smtp__Host=${SMTP_HOST}
+      - Smtp__Port=${SMTP_PORT}
+      - Smtp__PortFallback=${SMTP_PORT_FALLBACK}
+      - Smtp__PortFallback2=${SMTP_PORT_FALLBACK2}
+      - Smtp__Username=${SMTP_USERNAME}
+      - Smtp__Password=${SMTP_PASSWORD}
+      - Smtp__FromAddress=${SMTP_FROM_ADDRESS}
+      - Smtp__FromName=${SMTP_FROM_NAME}
+      - DOTNET_GCHeapHardLimit=0x30000000
+      # Aponta DataProtection para path gravável pelo appuser
+      - DOTNET_DataProtection__KeysPath=/app/dataprotection
+    volumes:
+      - uploads_data:/app/uploads
+      - logs_data:/app/logs
+      - dataprotection:/app/dataprotection   # corrigido: path gravável
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - frota_net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: frota_db
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: '0.50'
+        reservations:
+          memory: 128M
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=192MB"
+      - "-c"
+      - "effective_cache_size=512MB"
+      - "-c"
+      - "work_mem=4MB"
+      - "-c"
+      - "maintenance_work_mem=64MB"
+      - "-c"
+      - "max_connections=50"
+      - "-c"
+      - "wal_buffers=4MB"
+      - "-c"
+      - "random_page_cost=1.1"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - frota_net
+
+  web:
+    image: ${FROTA_WEB_IMAGE:-ghcr.io/wesleimoreira/frota-web:latest}
+    container_name: frota_web
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: '0.50'
+        reservations:
+          memory: 128M
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8081
+      - Api__BaseUrl=https://api.primefrota.com.br
+      - DOTNET_GCHeapHardLimit=0x20000000
+      # Aponta DataProtection para path gravável pelo appuser
+      - DOTNET_DataProtection__KeysPath=/app/dataprotection
+    volumes:
+      - web_logs_data:/app/logs
+      - dataprotection:/app/dataprotection   # corrigido: path gravável, mesmo volume da API
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s   # aumentado: Blazor Server precisa de mais tempo
+    restart: unless-stopped
+    networks:
+      - frota_net
+
+  nginx:
+    image: nginx:alpine
+    container_name: frota_nginx
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: '0.25'
+        reservations:
+          memory: 32M
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+    depends_on:
+      web:                         # nginx só precisa esperar o web (que já espera a API)
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - frota_net
+
+volumes:
+  pgdata:
+  uploads_data:
+  logs_data:
+  web_logs_data:
+  dataprotection:
+
+networks:
+  frota_net:
+    driver: bridge

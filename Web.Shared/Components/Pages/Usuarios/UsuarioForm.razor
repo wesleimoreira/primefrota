@@ -1,0 +1,137 @@
+﻿@page "/usuarios/novo"
+@page "/usuarios/editar/{Id}"
+@using Web.Shared.Models
+@attribute [Authorize(Roles = "Admin")]
+@inject IUsuarioApiService UsuarioService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageHeader Title="@(_isEdit ? "Editar Usuário" : "Novo Usuário")" BreadcrumbItems="_breadcrumbs" />
+
+<MudCard Elevation="0" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+    <MudCardContent>
+        <MudForm @ref="_form">
+            <MudGrid Spacing="3">
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Nome" Label="Nome" Required="true" RequiredError="Nome obrigatório" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Email" Label="E-mail" InputType="InputType.Email" Required="true" RequiredError="E-mail obrigatório" Variant="Variant.Outlined" Disabled="_isEdit" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Telefone" Mask="@(new PatternMask("(00) 00000-0000"))" Label="Telefone" Variant="Variant.Outlined" />
+                </MudItem>
+                @if (!_isEdit)
+                {
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_model.Senha" Label="Senha" InputType="InputType.Password" Required="true" RequiredError="Senha obrigatória" Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudSelect @bind-Value="_model.Perfil" Label="Perfil" Variant="Variant.Outlined">
+                            <MudSelectItem Value="PerfilUsuario.Administrativo">Administrativo</MudSelectItem>
+                            <MudSelectItem Value="PerfilUsuario.Motorista">Motorista</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+                }
+                <MudItem xs="12" Class="d-flex gap-2">
+                    <MudButton ButtonType="ButtonType.Button" OnClick="HandleSubmit" Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving" Style="border-radius: 14px; text-transform: none;">
+                        @(_saving ? "Salvando..." : _isEdit ? "Salvar" : "Criar")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Href="/usuarios" Style="border-radius: 14px; text-transform: none;">Cancelar</MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+    </MudCardContent>
+</MudCard>
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    private MudForm _form = default!;
+    private UsuarioFormModel _model = new();
+    private List<BreadcrumbItem> _breadcrumbs => [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Usuários", "/usuarios"),
+        new BreadcrumbItem(_isEdit ? "Editar Usuário" : "Novo Usuário", null, disabled: true)
+    ];
+
+    private bool _isEdit;
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrEmpty(Id))
+        {
+            _isEdit = true;
+            var usuario = await UsuarioService.GetByIdAsync(Id);
+            if (usuario is null)
+            {
+                Snackbar.Add("Usuário não encontrado.", Severity.Error);
+                Navigation.NavigateTo("/usuarios");
+                return;
+            }
+
+            _model = new UsuarioFormModel
+            {
+                Nome = usuario.Nome,
+                Email = usuario.Email,
+                Telefone = usuario.Telefone,
+                Perfil = usuario.Perfil
+            };
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid) return;
+        
+
+        _saving = true;
+        try
+        {
+            // retira a mascara
+            _model.Telefone = new string((_model.Telefone ?? string.Empty).Where(char.IsDigit).ToArray());
+
+            ApiResult r;
+            if (_isEdit)
+            {
+                var dto = new UpdateUsuarioDto(_model.Nome, _model.Telefone);
+                r = await UsuarioService.UpdateAsync(Id!, dto);
+            }
+            else
+            {
+                var dto = new CreateUsuarioDto(
+                    _model.Nome,
+                    _model.Email!,
+                    _model.Telefone,
+                    _model.Senha!,
+                    _model.Perfil);
+                r = await UsuarioService.CreateAsync(dto);
+            }
+
+            if (r.Success)
+            {
+                Snackbar.Add(_isEdit ? "Usuário atualizado." : "Usuário criado.", Severity.Success);
+                Navigation.NavigateTo("/usuarios");
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private class UsuarioFormModel
+    {
+        public string Nome { get; set; } = string.Empty;
+        public string? Email { get; set; }
+        public string? Telefone { get; set; }
+        public string? Senha { get; set; }
+        public PerfilUsuario Perfil { get; set; } = PerfilUsuario.Motorista;
+    }
+}

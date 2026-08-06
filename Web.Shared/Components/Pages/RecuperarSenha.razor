@@ -1,0 +1,197 @@
+﻿@page "/recuperar-senha"
+@using System.ComponentModel.DataAnnotations
+@layout MinimalLayout
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject NavigationManager NavigationManager
+
+<MudContainer MaxWidth="MaxWidth.ExtraSmall" Class="mt-16">
+
+    <MudText Typo="Typo.h5" Align="Align.Center" Style="font-weight: 700;" Class="mb-2">
+        Recuperar senha
+    </MudText>
+
+    <MudStepper @bind-ActiveIndex="_etapa" Class="mb-6">
+        <ChildContent>
+            <MudStep Title="E-mail" />
+            <MudStep Title="Código" />
+            <MudStep Title="Nova senha" />
+        </ChildContent>
+    </MudStepper>
+
+    @* ETAPA 1 — E-MAIL *@
+    @if (_etapa == 0)
+    {
+        <EditForm Model="_modelEmail" OnValidSubmit="SolicitarCodigo">
+            <DataAnnotationsValidator />
+            <MudText Typo="Typo.body2" Class="mb-4" Style="color: #5f6368;">
+                Informe seu e-mail para receber o código de verificação.
+            </MudText>
+
+            <MudTextField @bind-Value="_modelEmail.Email" For="@(() => _modelEmail.Email)" Label="E-mail" Variant="Variant.Outlined" InputType="InputType.Email" FullWidth="true" />
+
+            @if (!string.IsNullOrEmpty(_erro))
+            {
+                <MudAlert Severity="Severity.Error" Class="mt-3">@_erro</MudAlert>
+            }
+
+            <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mt-6">
+                <MudButton Variant="Variant.Text" Href="/login">Cancelar</MudButton>
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="_carregando">
+                    @if (_carregando)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    }
+                    Enviar código
+                </MudButton>
+            </MudStack>
+        </EditForm>
+    }
+
+    @* ETAPA 2 — CÓDIGO *@
+    @if (_etapa == 1)
+    {
+        <EditForm Model="_modelCodigo" OnValidSubmit="ValidarCodigo">
+            <DataAnnotationsValidator />
+            <MudText Typo="Typo.body2" Class="mb-4" Style="color: #5f6368;">
+                Digite o código enviado para <strong>@_modelEmail.Email</strong>.
+            </MudText>
+
+            <MudTextField @bind-Value="_modelCodigo.Codigo" For="@(() => _modelCodigo.Codigo)" Label="Código de verificação" Variant="Variant.Outlined" FullWidth="true" />
+
+            @if (!string.IsNullOrEmpty(_erro))
+            {
+                <MudAlert Severity="Severity.Error" Class="mt-3">@_erro</MudAlert>
+            }
+
+            <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mt-6">
+                <MudButton Variant="Variant.Text" OnClick="Voltar" Disabled="_carregando">Voltar</MudButton>
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"  Disabled="_carregando">
+                    @if (_carregando)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    }
+                    Verificar código
+                </MudButton>
+            </MudStack>
+        </EditForm>
+    }
+
+    @* ETAPA 3 — NOVA SENHA *@
+    @if (_etapa == 2)
+    {
+        <EditForm Model="_modelSenha" OnValidSubmit="SalvarNovaSenha">
+            <DataAnnotationsValidator />
+            <MudText Typo="Typo.body2" Class="mb-4" Style="color: #5f6368;">
+                Crie sua nova senha.
+            </MudText>
+
+            <MudTextField @bind-Value="_modelSenha.NovaSenha" For="@(() => _modelSenha.NovaSenha)" Label="Nova senha" Variant="Variant.Outlined" InputType="InputType.Password" FullWidth="true" Class="mb-3" />
+            <MudTextField @bind-Value="_modelSenha.ConfirmarSenha" For="@(() => _modelSenha.ConfirmarSenha)" Label="Confirmar nova senha" Variant="Variant.Outlined" InputType="InputType.Password" FullWidth="true" />
+
+            @if (!string.IsNullOrEmpty(_erro))
+            {
+                <MudAlert Severity="Severity.Error" Class="mt-3">@_erro</MudAlert>
+            }
+
+            <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mt-6">
+                <MudButton Variant="Variant.Text" OnClick="Voltar" Disabled="_carregando">Voltar</MudButton>
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="_carregando">
+                    @if (_carregando) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" /> }
+                    Salvar
+                </MudButton>
+            </MudStack>
+        </EditForm>
+    }
+
+</MudContainer>
+
+@code {
+    private int _etapa = 0;
+    private bool _carregando = false;
+    private string _erro = string.Empty;
+
+    private EmailModel _modelEmail = new();
+    private CodigoModel _modelCodigo = new();
+    private SenhaModel _modelSenha = new();
+
+    private void Voltar()
+    {
+        _erro = string.Empty;
+        _etapa--;
+    }
+
+    private async Task SolicitarCodigo()
+    {
+        _erro = string.Empty;
+        _carregando = true;
+
+        var result = await AuthService.ForgotPasswordAsync(_modelEmail.Email);
+
+        if(!result.Success)
+        {
+            _erro = result.Message ?? "Erro ao solicitar código.";
+            _carregando = false;
+            return;
+        }
+
+        _carregando = false;
+        _etapa = 1;
+    }
+
+    private async Task ValidarCodigo()
+    {
+        _erro = string.Empty;
+        _carregando = true;
+
+        // var valido = await AuthService.ValidarCodigoAsync(_modelEmail.Email, _modelCodigo.Codigo);
+        // if (!valido) { _erro = "Código inválido ou expirado."; _carregando = false; return; }
+
+        _carregando = false;
+        _etapa = 2;
+    }
+
+    private async Task SalvarNovaSenha()
+    {
+        _erro = string.Empty;
+        _carregando = true;
+
+       var result = await AuthService.ResetPassword(_modelEmail.Email, _modelCodigo.Codigo, _modelSenha.NovaSenha);
+
+        if (!result.Success)
+        {
+            _erro = result.Message ?? "Erro ao salvar nova senha.";
+            _carregando = false;
+            return;
+        }
+
+        _carregando = false;
+        NavigationManager.NavigateTo("/login");
+    }
+
+    // MODELS
+    public class EmailModel
+    {
+        [Required(ErrorMessage = "Informe o e-mail.")]
+        [EmailAddress(ErrorMessage = "E-mail inválido.")]
+        public string Email { get; set; } = string.Empty;
+    }
+
+    public class CodigoModel
+    {
+        [Required(ErrorMessage = "Informe o código.")]
+        public string Codigo { get; set; } = string.Empty;
+    }
+
+    public class SenhaModel
+    {
+        [Required(ErrorMessage = "Informe a nova senha.")]
+        [MinLength(6, ErrorMessage = "Mínimo 6 caracteres.")]
+        public string NovaSenha { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Confirme a senha.")]
+        [Compare(nameof(NovaSenha), ErrorMessage = "As senhas não conferem.")]
+        public string ConfirmarSenha { get; set; } = string.Empty;
+    }
+}

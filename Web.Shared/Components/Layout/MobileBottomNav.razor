@@ -1,0 +1,70 @@
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* Visível apenas em mobile (< 960px) via CSS *@
+
+<AuthorizeView Roles="Admin,Administrativo">
+    <nav class="frota-bottom-nav">
+        <a href="/dashboard" class="frota-bn-item @(IsActive("/dashboard", exact: true) ? "frota-bn-active" : "")">
+            <span class="frota-bn-icon">
+                <MudIcon Icon="@Icons.Material.Rounded.SpaceDashboard" Size="Size.Small" />
+            </span>
+            <span class="frota-bn-label">Início</span>
+        </a>
+        <a href="/veiculos" class="frota-bn-item @(IsActive("/veiculos") ? "frota-bn-active" : "")">
+            <span class="frota-bn-icon">
+                <MudIcon Icon="@Icons.Material.Rounded.DirectionsCar" Size="Size.Small" />
+            </span>
+            <span class="frota-bn-label">Veículos</span>
+        </a>
+        <a href="/motoristas" class="frota-bn-item @(IsActive("/motoristas") ? "frota-bn-active" : "")">
+            <span class="frota-bn-icon">
+                <MudIcon Icon="@Icons.Material.Rounded.People" Size="Size.Small" />
+            </span>
+            <span class="frota-bn-label">Motoristas</span>
+        </a>
+        <a href="/abastecimentos" class="frota-bn-item @(IsActive("/abastecimentos") ? "frota-bn-active" : "")">
+            <span class="frota-bn-icon">
+                <MudIcon Icon="@Icons.Material.Rounded.LocalGasStation" Size="Size.Small" />
+            </span>
+            <span class="frota-bn-label">Combustível</span>
+        </a>
+        <a href="/alertas" class="frota-bn-item @(IsActive("/alertas") ? "frota-bn-active" : "")">
+            <span class="frota-bn-icon">
+                <MudIcon Icon="@Icons.Material.Rounded.Notifications" Size="Size.Small" />
+            </span>
+            <span class="frota-bn-label">Alertas</span>
+        </a>
+    </nav>
+</AuthorizeView>
+
+<AuthorizeView Roles="Motorista">
+    <nav class="frota-bottom-nav">
+        <a href="/meu-painel" class="frota-bn-item @(IsActive("/meu-painel") ? "frota-bn-active" : "")">
+            <span class="frota-bn-icon">
+                <MudIcon Icon="@Icons.Material.Rounded.AccountCircle" Size="Size.Small" />
+            </span>
+            <span class="frota-bn-label">Meu Painel</span>
+        </a>
+    </nav>
+</AuthorizeView>
+
+@code {
+    protected override void OnInitialized()
+        => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+        => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+        => Navigation.LocationChanged -= OnLocationChanged;
+
+    private bool IsActive(string href, bool exact = false)
+    {
+        var path = new Uri(Navigation.Uri).AbsolutePath;
+        var h = "/" + href.TrimStart('/');
+        return exact
+            ? string.Equals(path, h, StringComparison.OrdinalIgnoreCase)
+            : path.StartsWith(h, StringComparison.OrdinalIgnoreCase);
+    }
+}

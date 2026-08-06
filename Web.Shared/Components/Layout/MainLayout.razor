@@ -1,0 +1,219 @@
+﻿@inherits LayoutComponentBase
+@inject Web.Shared.Services.Logging.IClientLogger ClientLogger
+@inject Web.Shared.Services.Logging.IClientLogShipper LogShipper
+@inject IBrowserViewportService ViewportService
+@implements IBrowserViewportObserver
+@implements IAsyncDisposable
+
+@* AuthorizeView foi removido intencionalmente.
+   A proteção de rotas é feita pelo AuthorizeRouteView em Routes.razor — páginas com
+   [Authorize] redirecionam para /login antes de renderizar este layout.
+   Manter AuthorizeView aqui causava destruição e recriação do NavMenu e de todo o
+   conteúdo <Authorized> a cada re-render disparado por LocationChanged, perdendo o
+   estado local do menu e causando chamadas API duplicadas. *@
+
+<MudThemeProvider Theme="_theme" IsDarkMode="_isDarkMode" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0" Dense="true" Style="@AppBarStyle">
+        <MudIconButton Icon="@Icons.Material.Rounded.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@ToggleDrawer" /> 
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">         
+            <MudImage Src="_content/Web.Shared/logo-primefrota.png" Alt="" Height="24" />
+            <MudText Typo="Typo.h6" Style="font-weight: 700; letter-spacing: -0.5px;">
+                Prime Frota
+            </MudText>
+        </MudStack>
+
+
+        <MudSpacer />
+        <OfflineBadge />
+        <NotificationBell />
+        <MudToggleIconButton @bind-Toggled="_isDarkMode" Icon="@Icons.Material.Rounded.DarkMode" ToggledIcon="@Icons.Material.Rounded.LightMode" Color="Color.Default" ToggledColor="Color.Warning" Size="Size.Small" />
+        <LoginDisplay />
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="DrawerVariant.Mini" Style="@DrawerStyle">
+        <div style="height: 100%; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;">
+            <NavMenu DrawerOpen="_drawerOpen" />
+        </div>
+    </MudDrawer>
+
+    <MudMainContent Class="pt-14" Style="@MainContentStyle">
+        <MudContainer MaxWidth="MaxWidth.Large" Class="py-4">
+            <ErrorBoundary @ref="_errorBoundary">
+                <ChildContent>
+                    <PlanoExpiradoGuard>
+                        @Body
+                    </PlanoExpiradoGuard>
+                </ChildContent>
+                <ErrorContent Context="ex">
+                    @{ LogarErroComponente(ex); }
+                    <MudPaper Class="pa-6 ma-4" Elevation="0" Style="border: 1px solid var(--mud-palette-error);">
+                        <MudStack Spacing="3" AlignItems="AlignItems.Center">
+                            <MudIcon Icon="@Icons.Material.Rounded.ErrorOutline" Color="Color.Error" Size="Size.Large" />
+                            <MudText Typo="Typo.h6" Color="Color.Error">Algo deu errado nesta pagina</MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary" Align="Align.Center">
+                                @ex.Message
+                            </MudText>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Refresh" OnClick="RecuperarErro">
+                                Tentar novamente
+                            </MudButton>
+                        </MudStack>
+                    </MudPaper>
+                </ErrorContent>
+            </ErrorBoundary>
+        </MudContainer>
+    </MudMainContent>
+
+    <MobileBottomNav />
+
+</MudLayout>
+
+@code {
+    private bool _drawerOpen;
+    private bool _isDarkMode;
+    private bool _isMobile = true; // assume mobile até detectar viewport
+    private ErrorBoundary? _errorBoundary;
+
+    // IBrowserViewportObserver
+    public Guid Id { get; } = Guid.NewGuid();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await ViewportService.SubscribeAsync(this, fireImmediately: true);
+    }
+
+    public async Task NotifyBrowserViewportChangeAsync(BrowserViewportEventArgs args)
+    {
+        var wasMobile = _isMobile;
+        _isMobile = args.Breakpoint is Breakpoint.Xs or Breakpoint.Sm;
+        if (wasMobile != _isMobile)
+        {
+            _drawerOpen = !_isMobile;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+        => await ViewportService.UnsubscribeAsync(this);
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    private void RecuperarErro() => _errorBoundary?.Recover();
+
+    private void LogarErroComponente(Exception ex) {
+        ClientLogger.LogError("ErrorBoundary", $"Exceção em componente Blazor: {ex.Message}", ex);
+        _ = LogShipper.ShipAsync();
+    }
+
+    private string AppBarStyle => _isDarkMode
+        ? "background: rgba(36,36,38,0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-bottom: 1px solid rgba(255,255,255,0.08);"
+        : "background: rgba(255,255,255,0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-bottom: 1px solid rgba(0,0,0,0.06);";
+
+    private string DrawerStyle => _isDarkMode
+        ? "border-right: 1px solid rgba(255,255,255,0.08);"
+        : "border-right: 1px solid rgba(0,0,0,0.06);";
+
+    private string MainContentStyle => _isDarkMode
+        ? "min-height: 100vh; background: #1c1c1e;"
+        : "min-height: 100vh; background: #f5f5f7;";
+
+    private readonly MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#1a73e8",
+            PrimaryDarken = "#1557b0",
+            PrimaryLighten = "#4a9af5",
+            Secondary = "#5f6368",
+            Tertiary = "#1e8e3e",
+            Info = "#1a73e8",
+            Success = "#1e8e3e",
+            Warning = "#f9ab00",
+            Error = "#d93025",
+            AppbarBackground = "rgba(255,255,255,0.85)",
+            AppbarText = "#202124",
+            Background = "#f5f5f7",
+            Surface = "#ffffff",
+            DrawerBackground = "#ffffff",
+            DrawerText = "#3c4043",
+            TextPrimary = "#202124",
+            TextSecondary = "#5f6368",
+            ActionDefault = "#5f6368",
+            Divider = "rgba(0,0,0,0.08)",
+        },
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#8ab4f8",
+            PrimaryDarken = "#669df6",
+            PrimaryLighten = "#aecbfa",
+            Secondary = "#9aa0a6",
+            Tertiary = "#81c995",
+            Info = "#8ab4f8",
+            Success = "#81c995",
+            Warning = "#fdd663",
+            Error = "#f28b82",
+            AppbarBackground = "rgba(36,36,38,0.85)",
+            AppbarText = "#e8eaed",
+            Background = "#1c1c1e",
+            Surface = "#2c2c2e",
+            DrawerBackground = "#242426",
+            DrawerText = "#e8eaed",
+            TextPrimary = "#e8eaed",
+            TextSecondary = "#9aa0a6",
+            ActionDefault = "#9aa0a6",
+            Divider = "rgba(255,255,255,0.10)",
+        },
+        Typography = new Typography
+        {
+            Default = new DefaultTypography
+            {
+                FontFamily = new[] { "Google Sans", "Roboto", "Helvetica", "Arial", "sans-serif" },
+                FontSize = "0.875rem",
+                FontWeight = "400",
+                LetterSpacing = "normal",
+                LineHeight = "1.5",
+            },
+            H4 = new H4Typography
+            {
+                FontSize = "1.5rem",
+                FontWeight = "700",
+                LetterSpacing = "-0.5px",
+            },
+            H5 = new H5Typography
+            {
+                FontSize = "1.25rem",
+                FontWeight = "600",
+                LetterSpacing = "-0.3px",
+            },
+            H6 = new H6Typography
+            {
+                FontSize = "1.1rem",
+                FontWeight = "600",
+                LetterSpacing = "-0.2px",
+            },
+            Body1 = new Body1Typography
+            {
+                FontSize = "0.875rem",
+                FontWeight = "400",
+            },
+            Button = new ButtonTypography
+            {
+                FontSize = "0.875rem",
+                FontWeight = "600",
+                LetterSpacing = "0.2px",
+                TextTransform = "none",
+            },
+        },
+        LayoutProperties = new LayoutProperties
+        {
+            DefaultBorderRadius = "16px",
+            DrawerWidthLeft = "260px",
+            DrawerMiniWidthLeft = "76px",
+        },
+    };
+}

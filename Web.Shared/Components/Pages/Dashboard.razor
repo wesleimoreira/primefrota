@@ -1,0 +1,558 @@
+@page "/dashboard"
+@attribute [Authorize]
+@using Application.DTOs.External
+@using Domain.Enums
+@inject IRelatorioApiService RelatorioService
+@inject IAlertaApiService AlertaService
+@inject IAgendamentoApiService AgendamentoService
+@inject IViagemApiService ViagemService
+@inject IClimaApiService ClimaService
+@inject IGeocodingApiService GeocodingService
+@inject IIntegracaoConfigApiService IntegracaoConfigService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthStateProvider
+@using System.Globalization
+
+<MudBreadcrumbs Items="_breadcrumbs" Class="pa-0 mb-3" />
+
+@* ── Header ── *@
+<MudStack Spacing="0" Class="mb-6">
+    <MudText Typo="Typo.h5" Style="font-weight: 700; letter-spacing: -0.5px;">
+        Olá, @_nomeUsuario! 👋
+    </MudText>
+    <MudText Typo="Typo.body2" Style="color: #9aa0a6;">
+        @DateTime.Now.ToString("dddd, dd 'de' MMMM 'de' yyyy", new CultureInfo("pt-BR"))
+    </MudText>
+</MudStack>
+
+@if (_loading)
+{
+    <MudGrid Spacing="3">
+        @for (var i = 0; i < 4; i++)
+        {
+            <MudItem xs="6" sm="6" md="3">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="110px" Style="border-radius: 20px;" />
+            </MudItem>
+        }
+        <MudItem xs="12">
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="120px" Style="border-radius: 20px;" />
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="180px" Style="border-radius: 20px;" />
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="180px" Style="border-radius: 20px;" />
+        </MudItem>
+    </MudGrid>
+}
+else if (_resumo is not null)
+{
+    @* ── 1. KPIs ── *@
+    <MudGrid Spacing="3" Class="mb-2">
+        <MudItem xs="6" sm="6" md="3">
+            <DashboardCard Icon="@Icons.Material.Rounded.DirectionsCar"
+                           Value="@_resumo.TotalVeiculos"
+                           Label="Total de Veículos"
+                           OnClick="@(() => Navigation.NavigateTo("/veiculos"))" />
+        </MudItem>
+        <MudItem xs="6" sm="6" md="3">
+            <DashboardCard Icon="@Icons.Material.Rounded.CheckCircle"
+                           Value="@_resumo.VeiculosAtivos"
+                           Label="Veículos Ativos" />
+        </MudItem>
+        <MudItem xs="6" sm="6" md="3">
+            <DashboardCard Icon="@Icons.Material.Rounded.Route"
+                           Value="@_resumo.ViagensAtivas"
+                           Label="Viagens em Andamento"
+                           OnClick="@(() => Navigation.NavigateTo("/viagens"))" />
+        </MudItem>
+        <MudItem xs="6" sm="6" md="3">
+            <DashboardCard Icon="@Icons.Material.Rounded.People"
+                           Value="@_resumo.TotalMotoristas"
+                           Label="Motoristas"
+                           OnClick="@(() => Navigation.NavigateTo("/motoristas"))" />
+        </MudItem>
+    </MudGrid>
+
+    @* ── 2. Custos do mês ── *@
+    <MudText Typo="Typo.h6" Class="mt-7 mb-3" Style="font-weight: 700;">Custos do Mês</MudText>
+    @if (_custos is not null && _custos.CustoTotal > 0)
+    {
+        <MudPaper Elevation="0" Class="pa-5" Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider);">
+            @* Total em destaque *@
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+                <MudStack Spacing="0">
+                    <MudText Typo="Typo.caption" Style="color: #9aa0a6; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Total em @_mesAtual</MudText>
+                    <MudText Style="font-size: 2rem; font-weight: 800; color: #202124; letter-spacing: -1px; line-height: 1.1;">
+                        @FormatMoeda(_custos.CustoTotal)
+                    </MudText>
+                    <MudText Typo="Typo.caption" Style="color: #9aa0a6;">
+                        Média @FormatMoeda(_custos.CustoMedioPorVeiculo) / veículo
+                    </MudText>
+                </MudStack>
+                <MudIconButton Icon="@Icons.Material.Rounded.BarChart"
+                               Style="background: #e8f0fe; border-radius: 12px; color: #1a73e8;"
+                               Href="/relatorios" />
+            </MudStack>
+
+            @* Barra de distribuição *@
+            @{
+                var pctComb = (double)(_custos.TotalAbastecimentos / _custos.CustoTotal) * 100;
+                var pctMan  = (double)(_custos.TotalManutencoes   / _custos.CustoTotal) * 100;
+                var pctMul  = (double)(_custos.TotalMultas        / _custos.CustoTotal) * 100;
+            }
+            <div style="display: flex; height: 10px; border-radius: 6px; overflow: hidden; margin-bottom: 16px; background: #f1f3f4;">
+                <div style="@($"width: {pctComb:F1}%; background: #1a73e8; transition: width 0.4s ease;")" title="Combustível"></div>
+                <div style="@($"width: {pctMan:F1}%; background: #f57c00; transition: width 0.4s ease;")" title="Manutenções"></div>
+                <div style="@($"width: {pctMul:F1}%; background: #d32f2f; transition: width 0.4s ease;")" title="Multas"></div>
+            </div>
+
+            @* Breakdown *@
+            <MudGrid Spacing="2">
+                <MudItem xs="4">
+                    <MudStack Spacing="1" AlignItems="AlignItems.Center" Class="text-center">
+                        <div style="width: 10px; height: 10px; border-radius: 50%; background: #1a73e8; margin: 0 auto;"></div>
+                        <MudText Typo="Typo.caption" Style="color: #9aa0a6;">Combustível</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 700;">@FormatMoeda(_custos.TotalAbastecimentos)</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #9aa0a6;">@pctComb.ToString("F0")%</MudText>
+                    </MudStack>
+                </MudItem>
+                <MudItem xs="4">
+                    <MudStack Spacing="1" AlignItems="AlignItems.Center" Class="text-center">
+                        <div style="width: 10px; height: 10px; border-radius: 50%; background: #f57c00; margin: 0 auto;"></div>
+                        <MudText Typo="Typo.caption" Style="color: #9aa0a6;">Manutenções</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 700;">@FormatMoeda(_custos.TotalManutencoes)</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #9aa0a6;">@pctMan.ToString("F0")%</MudText>
+                    </MudStack>
+                </MudItem>
+                <MudItem xs="4">
+                    <MudStack Spacing="1" AlignItems="AlignItems.Center" Class="text-center">
+                        <div style="width: 10px; height: 10px; border-radius: 50%; background: #d32f2f; margin: 0 auto;"></div>
+                        <MudText Typo="Typo.caption" Style="color: #9aa0a6;">Multas</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 700;">@FormatMoeda(_custos.TotalMultas)</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #9aa0a6;">@pctMul.ToString("F0")%</MudText>
+                    </MudStack>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    }
+    else
+    {
+        <MudPaper Elevation="0" Class="pa-5" Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider); text-align: center;">
+            <MudIcon Icon="@Icons.Material.Rounded.ReceiptLong" Style="color: #e8eaed; font-size: 2.5rem;" />
+            <MudText Typo="Typo.body2" Style="color: #9aa0a6; margin-top: 8px;">Nenhum custo registrado neste mês.</MudText>
+        </MudPaper>
+    }
+
+    @* ── 3. Atividade ── *@
+    <MudText Typo="Typo.h6" Class="mt-7 mb-3" Style="font-weight: 700;">Atividade</MudText>
+    <MudGrid Spacing="3">
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-4" Elevation="0" Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider); cursor: pointer;"
+                      @onclick="@(() => Navigation.NavigateTo("/viagens"))">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                    <MudAvatar Size="Size.Large" Style="background: rgba(26,115,232,0.1); flex-shrink: 0;">
+                        <MudIcon Icon="@Icons.Material.Rounded.Route" Style="color: #1a73e8;" />
+                    </MudAvatar>
+                    <MudStack Spacing="0">
+                        <MudText Style="font-size: 1.8rem; font-weight: 800; line-height: 1; color: #1a73e8;">@_resumo.ViagensAtivas</MudText>
+                        <MudText Typo="Typo.body2" Style="color: #5f6368; font-weight: 500;">Viagens ativas</MudText>
+                    </MudStack>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-4" Elevation="0" Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider); cursor: pointer;"
+                      @onclick="@(() => Navigation.NavigateTo("/motoristas"))">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                    <MudAvatar Size="Size.Large" Style="background: rgba(52,168,83,0.1); flex-shrink: 0;">
+                        <MudIcon Icon="@Icons.Material.Rounded.PersonPin" Style="color: #34a853;" />
+                    </MudAvatar>
+                    <MudStack Spacing="0">
+                        <MudText Style="font-size: 1.8rem; font-weight: 800; line-height: 1; color: #34a853;">@_resumo.MotoristasAtivos</MudText>
+                        <MudText Typo="Typo.body2" Style="color: #5f6368; font-weight: 500;">Motoristas ativos</MudText>
+                    </MudStack>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-4" Elevation="0" Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider); cursor: pointer;"
+                      @onclick="@(() => Navigation.NavigateTo("/manutencoes"))">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                    <MudAvatar Size="Size.Large" Style="background: rgba(245,124,0,0.1); flex-shrink: 0;">
+                        <MudIcon Icon="@Icons.Material.Rounded.Engineering" Style="color: #f57c00;" />
+                    </MudAvatar>
+                    <MudStack Spacing="0">
+                        <MudText Style="font-size: 1.8rem; font-weight: 800; line-height: 1; color: #f57c00;">@_resumo.VeiculosEmManutencao</MudText>
+                        <MudText Typo="Typo.body2" Style="color: #5f6368; font-weight: 500;">Em manutenção</MudText>
+                    </MudStack>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @* ── 4. Documentos Vencendo + Agendamentos (lado a lado no desktop) ── *@
+    @if (_documentos.Count > 0 || _agendamentosProximos.Count > 0)
+    {
+        <MudGrid Spacing="3" Class="mt-7">
+            @if (_documentos.Count > 0)
+            {
+                <MudItem xs="12" md="@(_agendamentosProximos.Count > 0 ? 6 : 12)">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudIcon Icon="@Icons.Material.Rounded.Description" Style="color: #e07c00;" Size="Size.Small" />
+                            <MudText Typo="Typo.h6" Style="font-weight: 700;">Documentos Vencendo</MudText>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Label="true"
+                                     Style="border-radius: 8px; height: 22px; font-weight: 700; min-width: 28px;">
+                                @_documentos.Count
+                            </MudChip>
+                        </MudStack>
+                        <MudButton Variant="Variant.Text" Color="Color.Warning" Size="Size.Small"
+                                   Href="/veiculos" Style="text-transform: none; font-weight: 600;">
+                            Ver →
+                        </MudButton>
+                    </MudStack>
+                    <MudPaper Elevation="0" Style="border-radius: 20px; border: 1.5px solid rgba(224,124,0,0.2); overflow: hidden; background: rgba(255,152,0,0.02);">
+                        @foreach (var (doc, idx) in _documentos.Take(4).Select((d, i) => (d, i)))
+                        {
+                            var sep = idx > 0 ? "border-top: 1px solid rgba(0,0,0,0.06);" : "";
+                            <MudStack Spacing="1" Class="pa-3" Style="@sep">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                    <MudIcon Icon="@Icons.Material.Rounded.DirectionsCar"
+                                             Style="color: #e07c00; flex-shrink: 0;" Size="Size.Small" />
+                                    <MudText Typo="Typo.body2" Style="font-weight: 600;">
+                                        @doc.Placa · @doc.Modelo
+                                    </MudText>
+                                </MudStack>
+                                <MudStack Row="true" Spacing="1" Style="flex-wrap: wrap; padding-left: 24px;">
+                                    @foreach (var documento in doc.DocumentosProximosVencimento)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Label="true"
+                                                 Style="border-radius: 8px; background: rgba(249,171,0,0.15); color: #e07c00; font-weight: 600; font-size: 0.7rem; height: 22px;">
+                                            @documento
+                                        </MudChip>
+                                    }
+                                </MudStack>
+                            </MudStack>
+                        }
+                    </MudPaper>
+                </MudItem>
+            }
+
+            @if (_agendamentosProximos.Count > 0)
+            {
+                <MudItem xs="12" md="@(_documentos.Count > 0 ? 6 : 12)">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudIcon Icon="@Icons.Material.Rounded.Schedule" Style="color: #f57c00;" Size="Size.Small" />
+                            <MudText Typo="Typo.h6" Style="font-weight: 700;">Agendamentos (7 dias)</MudText>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Label="true"
+                                     Style="border-radius: 8px; height: 22px; font-weight: 700; min-width: 28px;">
+                                @_agendamentosProximos.Count
+                            </MudChip>
+                        </MudStack>
+                        <MudButton Variant="Variant.Text" Color="Color.Warning" Size="Size.Small"
+                                   Href="/agendamentos" Style="text-transform: none; font-weight: 600;">
+                            Ver todos →
+                        </MudButton>
+                    </MudStack>
+                    <MudPaper Elevation="0" Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider); overflow: hidden;">
+                        @foreach (var (ag, idx) in _agendamentosProximos.Take(4).Select((a, i) => (a, i)))
+                        {
+                            var sep = idx > 0 ? "border-top: 1px solid rgba(0,0,0,0.06);" : "";
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="pa-3" Style="@sep">
+                                <MudAvatar Size="Size.Small" Style="background: rgba(245,124,0,0.12); flex-shrink: 0;">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Build" Style="color: #f57c00;" Size="Size.Small" />
+                                </MudAvatar>
+                                <MudStack Spacing="0" Style="flex: 1; min-width: 0;">
+                                    <MudText Typo="Typo.body2" Style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                        @ag.VeiculoPlaca · @ag.Descricao
+                                    </MudText>
+                                    <MudText Typo="Typo.caption" Style="color: #9aa0a6;">@ag.TipoManutencao</MudText>
+                                </MudStack>
+                                @if (ag.ProximaExecucaoData.HasValue)
+                                {
+                                    var dias = (ag.ProximaExecucaoData.Value.Date - DateTime.Today).Days;
+                                    var cor = dias <= 2 ? "#d32f2f" : dias <= 5 ? "#f57c00" : "#388e3c";
+                                    var bg  = dias <= 2 ? "rgba(211,47,47,0.1)" : dias <= 5 ? "rgba(245,124,0,0.1)" : "rgba(56,142,60,0.1)";
+                                    <MudChip T="string" Size="Size.Small" Label="true"
+                                             Style="@($"border-radius: 8px; font-size: 0.7rem; background: {bg}; color: {cor}; font-weight: 700; flex-shrink: 0; height: 22px;")">
+                                        @(dias == 0 ? "Hoje" : dias == 1 ? "Amanhã" : $"{dias}d")
+                                    </MudChip>
+                                }
+                            </MudStack>
+                        }
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+
+    @* ── 5. Alertas Pendentes ── *@
+    @if (_alertas.Count > 0)
+    {
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mt-7 mb-3">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Rounded.Warning" Style="color: #d93025;" Size="Size.Small" />
+                <MudText Typo="Typo.h6" Style="font-weight: 700;">Alertas Pendentes</MudText>
+                <MudChip T="string" Size="Size.Small" Color="Color.Error" Label="true"
+                         Style="border-radius: 8px; height: 22px; font-weight: 700; min-width: 28px;">
+                    @_alertas.Count
+                </MudChip>
+            </MudStack>
+            <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small"
+                       Href="/alertas" Style="text-transform: none; font-weight: 600;">
+                Ver todos →
+            </MudButton>
+        </MudStack>
+        <MudPaper Elevation="0" Style="border-radius: 20px; border: 1.5px solid rgba(217,48,37,0.2); overflow: hidden; background: rgba(217,48,37,0.02);">
+            @foreach (var (alerta, idx) in _alertas.Take(4).Select((a, i) => (a, i)))
+            {
+                var sep = idx > 0 ? "border-top: 1px solid rgba(0,0,0,0.06);" : "";
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="pa-3" Style="@sep">
+                    <MudAvatar Size="Size.Small" Style="@($"background: {AlertaBg(alerta.Gravidade)}; flex-shrink: 0;")">
+                        <MudIcon Icon="@AlertaIcon(alerta.Gravidade)"
+                                 Style="@($"color: {AlertaColor(alerta.Gravidade)};")" Size="Size.Small" />
+                    </MudAvatar>
+                    <MudStack Spacing="0" Style="flex: 1; min-width: 0;">
+                        <MudText Typo="Typo.body2" Style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            @alerta.Mensagem
+                        </MudText>
+                        <MudText Typo="Typo.caption" Style="color: #9aa0a6;">
+                            @alerta.CreatedAt.ToString("dd/MM · HH:mm")
+                        </MudText>
+                    </MudStack>
+                    <MudChip T="string" Size="Size.Small" Label="true"
+                             Style="@($"border-radius: 8px; font-size: 0.7rem; background: {AlertaBg(alerta.Gravidade)}; color: {AlertaColor(alerta.Gravidade)}; font-weight: 700; flex-shrink: 0; height: 22px;")">
+                        @alerta.Gravidade
+                    </MudChip>
+                </MudStack>
+            }
+        </MudPaper>
+    }
+
+    @* ── 6. Clima nas Viagens Ativas ── *@
+    @if (_climaAtivo && _climaViagens.Count > 0)
+    {
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-7 mb-3">
+            <MudIcon Icon="@Icons.Material.Rounded.WbSunny" Style="color: #f57c00;" Size="Size.Small" />
+            <MudText Typo="Typo.h6" Style="font-weight: 700;">Clima nas Viagens Ativas</MudText>
+        </MudStack>
+        <MudGrid Spacing="3">
+            @foreach (var item in _climaViagens)
+            {
+                <MudItem xs="12" sm="6" md="4">
+                    <MudPaper Class="pa-4" Elevation="0"
+                              Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider); background: linear-gradient(135deg, rgba(251,192,45,0.04), rgba(255,152,0,0.08));">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+                            <MudAvatar Size="Size.Small" Style="background: rgba(245,124,0,0.15); flex-shrink: 0;">
+                                <MudIcon Icon="@Icons.Material.Rounded.DirectionsCar" Style="color: #f57c00;" Size="Size.Small" />
+                            </MudAvatar>
+                            <MudStack Spacing="0" Style="min-width: 0; flex: 1;">
+                                <MudText Typo="Typo.body2" Style="font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@item.Placa</MudText>
+                                <MudText Typo="Typo.caption" Style="color: #9aa0a6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@item.Destino</MudText>
+                            </MudStack>
+                        </MudStack>
+                        <MudDivider Class="mb-3" />
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                            <MudText Style="font-size: 2rem; font-weight: 800; color: #f57c00; line-height: 1;">
+                                @item.Clima.TemperaturaAtual.ToString("F0")°C
+                            </MudText>
+                            <MudStack Spacing="0">
+                                <MudText Typo="Typo.body2" Style="font-weight: 600;">@item.Clima.Descricao</MudText>
+                                <MudText Typo="Typo.caption" Style="color: #9aa0a6;">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Air" Size="Size.Small" Style="vertical-align: middle; font-size: 0.9rem;" />
+                                    @item.Clima.VelocidadeVento.ToString("F0") km/h
+                                </MudText>
+                            </MudStack>
+                        </MudStack>
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+
+    @* ── 7. Ações Rápidas ── *@
+    <MudText Typo="Typo.h6" Class="mt-7 mb-3" Style="font-weight: 700;">Ações Rápidas</MudText>
+    <MudGrid Spacing="2">
+        <MudItem xs="6" sm="4" md="2">
+            <MudPaper Elevation="0" Class="pa-3 d-flex flex-column align-center gap-2"
+                      Style="border-radius: 16px; border: 1px solid var(--mud-palette-divider); cursor: pointer; transition: all 0.2s; text-align: center;"
+                      @onclick="@(() => Navigation.NavigateTo("/veiculos/novo"))">
+                <MudAvatar Style="background: rgba(26,115,232,0.1);">
+                    <MudIcon Icon="@Icons.Material.Rounded.DirectionsCar" Style="color: #1a73e8;" Size="Size.Small" />
+                </MudAvatar>
+                <MudText Typo="Typo.caption" Style="font-weight: 600; color: #202124;">Novo Veículo</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <MudPaper Elevation="0" Class="pa-3 d-flex flex-column align-center gap-2"
+                      Style="border-radius: 16px; border: 1px solid var(--mud-palette-divider); cursor: pointer; transition: all 0.2s; text-align: center;"
+                      @onclick="@(() => Navigation.NavigateTo("/motoristas/novo"))">
+                <MudAvatar Style="background: rgba(52,168,83,0.1);">
+                    <MudIcon Icon="@Icons.Material.Rounded.PersonAdd" Style="color: #34a853;" Size="Size.Small" />
+                </MudAvatar>
+                <MudText Typo="Typo.caption" Style="font-weight: 600; color: #202124;">Novo Motorista</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <MudPaper Elevation="0" Class="pa-3 d-flex flex-column align-center gap-2"
+                      Style="border-radius: 16px; border: 1px solid var(--mud-palette-divider); cursor: pointer; transition: all 0.2s; text-align: center;"
+                      @onclick="@(() => Navigation.NavigateTo("/viagens/nova"))">
+                <MudAvatar Style="background: rgba(26,115,232,0.1);">
+                    <MudIcon Icon="@Icons.Material.Rounded.Route" Style="color: #1a73e8;" Size="Size.Small" />
+                </MudAvatar>
+                <MudText Typo="Typo.caption" Style="font-weight: 600; color: #202124;">Nova Viagem</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <MudPaper Elevation="0" Class="pa-3 d-flex flex-column align-center gap-2"
+                      Style="border-radius: 16px; border: 1px solid var(--mud-palette-divider); cursor: pointer; transition: all 0.2s; text-align: center;"
+                      @onclick="@(() => Navigation.NavigateTo("/abastecimentos/novo"))">
+                <MudAvatar Style="background: rgba(52,168,83,0.1);">
+                    <MudIcon Icon="@Icons.Material.Rounded.LocalGasStation" Style="color: #34a853;" Size="Size.Small" />
+                </MudAvatar>
+                <MudText Typo="Typo.caption" Style="font-weight: 600; color: #202124;">Abastecer</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <MudPaper Elevation="0" Class="pa-3 d-flex flex-column align-center gap-2"
+                      Style="border-radius: 16px; border: 1px solid var(--mud-palette-divider); cursor: pointer; transition: all 0.2s; text-align: center;"
+                      @onclick="@(() => Navigation.NavigateTo("/manutencoes/nova"))">
+                <MudAvatar Style="background: rgba(245,124,0,0.1);">
+                    <MudIcon Icon="@Icons.Material.Rounded.Build" Style="color: #f57c00;" Size="Size.Small" />
+                </MudAvatar>
+                <MudText Typo="Typo.caption" Style="font-weight: 600; color: #202124;">Manutenção</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" sm="4" md="2">
+            <MudPaper Elevation="0" Class="pa-3 d-flex flex-column align-center gap-2"
+                      Style="border-radius: 16px; border: 1px solid var(--mud-palette-divider); cursor: pointer; transition: all 0.2s; text-align: center;"
+                      @onclick="@(() => Navigation.NavigateTo("/checklists/novo"))">
+                <MudAvatar Style="background: rgba(103,58,183,0.1);">
+                    <MudIcon Icon="@Icons.Material.Rounded.Checklist" Style="color: #673ab7;" Size="Size.Small" />
+                </MudAvatar>
+                <MudText Typo="Typo.caption" Style="font-weight: 600; color: #202124;">Checklist</MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Dashboard", null, disabled: true, icon: Icons.Material.Rounded.Home)
+    ];
+
+    private ResumoFrotaDto? _resumo;
+    private CustoFrotaDto? _custos;
+    private List<DocumentoVencendoDto> _documentos = [];
+    private List<AlertaResponseDto> _alertas = [];
+    private List<AgendamentoResponseDto> _agendamentosProximos = [];
+    private bool _loading = true;
+    private string _nomeUsuario = "você";
+
+    private bool _climaAtivo;
+    private List<ClimaViagemItem> _climaViagens = [];
+
+    private record ClimaViagemItem(string Placa, string Destino, PrevisaoClimaDto Clima);
+
+    private readonly string _mesAtual =
+        DateTime.Now.ToString("MMMM yyyy", new CultureInfo("pt-BR"));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (authState.User.IsInRole("Master"))
+        {
+            Navigation.NavigateTo("/admin/empresas", replace: true);
+            return;
+        }
+
+        // Extrai primeiro nome do usuário
+        var nomeCompleto = authState.User.Identity?.Name
+            ?? authState.User.FindFirst("name")?.Value
+            ?? authState.User.FindFirst("given_name")?.Value;
+        if (!string.IsNullOrWhiteSpace(nomeCompleto))
+            _nomeUsuario = nomeCompleto.Split(' ')[0];
+
+        try
+        {
+            var resumoTask      = RelatorioService.GetResumoFrotaAsync();
+            var custosTask      = RelatorioService.GetCustoFrotaMesAtualAsync();
+            var documentosTask  = RelatorioService.GetDocumentosVencendoAsync();
+            var alertasTask     = AlertaService.GetPendentesAsync();
+            var agendTask       = AgendamentoService.GetAllAsync();
+            var climaConfigTask = IntegracaoConfigService.GetByTipoAsync(TipoIntegracao.Clima);
+
+            await Task.WhenAll(resumoTask, custosTask, documentosTask, alertasTask, agendTask, climaConfigTask);
+
+            _resumo     = resumoTask.Result;
+            _custos     = custosTask.Result;
+            _documentos = documentosTask.Result;
+            _alertas    = alertasTask.Result;
+            _climaAtivo = climaConfigTask.Result?.Ativo ?? false;
+
+            var hoje = DateTime.Today;
+            _agendamentosProximos = agendTask.Result
+                .Where(a => a.Ativo
+                    && a.ProximaExecucaoData.HasValue
+                    && a.ProximaExecucaoData.Value.Date >= hoje
+                    && a.ProximaExecucaoData.Value.Date <= hoje.AddDays(7))
+                .OrderBy(a => a.ProximaExecucaoData)
+                .ToList();
+        }
+        catch
+        {
+            Snackbar.Add("Erro ao carregar dados do dashboard.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        if (_climaAtivo && _resumo?.ViagensAtivas > 0)
+            _ = CarregarClimaViagensAsync();
+    }
+
+    private async Task CarregarClimaViagensAsync() {
+        try {
+            var viagens = await ViagemService.GetAllAsync();
+            var ativas = viagens.Where(v => v.Status == StatusViagem.EmAndamento).Take(3).ToList();
+            foreach (var viagem in ativas) {
+                var geoResults = await GeocodingService.GeocodeAsync(viagem.Destino);
+                if (geoResults.Count > 0) {
+                    var clima = await ClimaService.GetPrevisaoAsync(geoResults[0].Latitude, geoResults[0].Longitude);
+                    if (clima != null) {
+                        _climaViagens.Add(new ClimaViagemItem(viagem.VeiculoPlaca, viagem.Destino, clima));
+                        await InvokeAsync(StateHasChanged);
+                    }
+                }
+            }
+        } catch { }
+    }
+
+    private static string AlertaIcon(string gravidade) => gravidade switch
+    {
+        "Alta"           => Icons.Material.Rounded.Error,
+        "Media" or "Média" => Icons.Material.Rounded.Warning,
+        _                => Icons.Material.Rounded.Info
+    };
+
+    private static string AlertaColor(string gravidade) => gravidade switch
+    {
+        "Alta"           => "#d93025",
+        "Media" or "Média" => "#f9ab00",
+        _                => "#1a73e8"
+    };
+
+    private static string AlertaBg(string gravidade) => gravidade switch
+    {
+        "Alta"           => "rgba(217,48,37,0.12)",
+        "Media" or "Média" => "rgba(249,171,0,0.12)",
+        _                => "rgba(26,115,232,0.12)"
+    };
+
+    private static string FormatMoeda(decimal valor) =>
+        valor.ToString("C", CultureInfo.GetCultureInfo("pt-BR"));
+}

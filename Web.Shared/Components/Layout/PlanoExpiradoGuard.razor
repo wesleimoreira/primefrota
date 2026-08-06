@@ -1,0 +1,124 @@
+@inject IEmpresaApiService EmpresaService
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@if (!_carregado)
+{
+    @ChildContent
+}
+else if (!_planoExpirado)
+{
+    @ChildContent
+}
+else
+{
+    <AuthorizeView Roles="Admin">
+        <Authorized>
+            @if (_naPerfilEmpresa)
+            {
+                @ChildContent
+            }
+            else
+            {
+                @* Admin fora do perfil — bloqueia com overlay *@
+                <div style="display: flex; align-items: center; justify-content: center; min-height: 60vh;">
+                    <MudPaper Elevation="0" Class="pa-8 text-center" Style="border-radius: 24px; border: 1px solid var(--mud-palette-lines-default); max-width: 520px; width: 100%;">
+                        <MudStack Spacing="4" AlignItems="AlignItems.Center">
+                            <MudAvatar Style="width: 72px; height: 72px; background: rgba(249,171,0,0.12);">
+                                <MudIcon Icon="@Icons.Material.Rounded.LockClock" Style="font-size: 36px; color: #f9ab00;" />
+                            </MudAvatar>
+
+                            <MudStack Spacing="1" AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.h6" Style="font-weight: 700;">Plano expirado</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Align="Align.Center">
+                                    O acesso ao sistema está suspenso. Para reativar, acesse o Perfil da Empresa,
+                                    gere o QR Code e efetue o pagamento.
+                                </MudText>
+                                @if (_diasAteExpiracao.HasValue && _diasAteExpiracao.Value < 0)
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Error">
+                                        Venceu há @(Math.Abs(_diasAteExpiracao.Value)) dia(s).
+                                    </MudText>
+                                }
+                            </MudStack>
+
+                            <MudAlert Severity="Severity.Warning" Dense="true" Class="w-100">
+                                Apenas o <strong>Perfil da Empresa</strong> está disponível para renovação do plano.
+                            </MudAlert>
+
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                                       StartIcon="@Icons.Material.Rounded.QrCode"
+                                       OnClick='() => Navigation.NavigateTo("/empresa/perfil")'
+                                       Style="border-radius: 14px; text-transform: none; min-width: 220px;">
+                                Ir para o Perfil da Empresa
+                            </MudButton>
+                        </MudStack>
+                    </MudPaper>
+                </div>
+            }
+        </Authorized>
+        <NotAuthorized>
+            @* Não-Admin: acesso totalmente bloqueado *@
+            <div style="display: flex; align-items: center; justify-content: center; min-height: 60vh;">
+                <MudPaper Elevation="0" Class="pa-8 text-center" Style="border-radius: 24px; border: 1px solid var(--mud-palette-error); max-width: 480px; width: 100%;">
+                    <MudStack Spacing="4" AlignItems="AlignItems.Center">
+                        <MudAvatar Style="width: 72px; height: 72px; background: rgba(217,48,37,0.10);">
+                            <MudIcon Icon="@Icons.Material.Rounded.Block" Style="font-size: 36px; color: #d93025;" />
+                        </MudAvatar>
+
+                        <MudStack Spacing="1" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.h6" Style="font-weight: 700;">Conta desativada</MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary" Align="Align.Center">
+                                O acesso ao sistema está suspenso por falta ou atraso de pagamento.
+                                Entre em contato com o administrador da sua empresa para regularizar a situação.
+                            </MudText>
+                        </MudStack>
+
+                        <MudAlert Severity="Severity.Error" Dense="true" Class="w-100">
+                            Aguarde o administrador renovar o plano para voltar a utilizar o sistema.
+                        </MudAlert>
+                    </MudStack>
+                </MudPaper>
+            </div>
+        </NotAuthorized>
+    </AuthorizeView>
+}
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    private bool _carregado;
+    private bool _planoExpirado;
+    private bool _naPerfilEmpresa;
+    private int? _diasAteExpiracao;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+
+        var empresa = await EmpresaService.GetMinhaEmpresaAsync();
+        if (empresa is not null)
+        {
+            _planoExpirado      = !empresa.PlanoAtivo;
+            _diasAteExpiracao   = (int)(empresa.DataVencimentoPlano - DateTime.UtcNow).TotalDays;
+        }
+
+        _naPerfilEmpresa = IsPerfilEmpresa(Navigation.Uri);
+        _carregado = true;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _naPerfilEmpresa = IsPerfilEmpresa(e.Location);
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+        => Navigation.LocationChanged -= OnLocationChanged;
+
+    private static bool IsPerfilEmpresa(string uri)
+    {
+        var path = new Uri(uri).AbsolutePath;
+        return path.StartsWith("/empresa/perfil", StringComparison.OrdinalIgnoreCase);
+    }
+}

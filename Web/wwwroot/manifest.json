@@ -1,0 +1,11 @@
+﻿{
+  "name": "Prime Frota",
+  "short_name": "PrimeFrota",
+  "icons": [
+    { "src": "icon-primefrota.png", "sizes": "192x192", "type": "image/png" }
+  ],
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1a73e8"
+}

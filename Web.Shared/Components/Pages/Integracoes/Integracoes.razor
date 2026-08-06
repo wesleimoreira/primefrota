@@ -1,0 +1,396 @@
+﻿@page "/integracoes"
+@attribute [Authorize(Roles = "Admin")]
+@using Application.DTOs.Integracoes
+@using Domain.Enums
+@inject IIntegracaoConfigApiService IntegracaoApi
+@inject ISnackbar Snackbar
+
+<PageTitle>Integrações</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="pa-4">
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+    }
+
+    <PageHeader Title="Integrações" BreadcrumbItems="_breadcrumbs" />
+    <MudText Typo="Typo.body2" Style="color: #5f6368;" Class="mb-6">
+        Integrações que requerem configuração precisam de credenciais do provedor externo para funcionar.
+        As demais já estão pré-configuradas — basta ativar.
+    </MudText>
+
+    @* — Seção: Notificações (requerem configuração) — *@
+    <MudText Typo="Typo.overline" Style="font-weight: 700; color: #5f6368; letter-spacing: 1px;" Class="mb-2 d-block">
+        Notificações — requerem configuração
+    </MudText>
+    <MudGrid Spacing="3" Class="mb-8">
+
+        @* Card SMS *@
+        <MudItem xs="12" md="6">
+            <MudCard Elevation="1" Style="border-radius: 16px; display: flex; flex-direction: column; height: 100%;">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudAvatar Style="background: rgba(26,115,232,0.1);">
+                            <MudIcon Icon="@Icons.Material.Rounded.Sms" Style="color: #1a73e8;" />
+                        </MudAvatar>
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6" Style="font-weight: 700;">SMS — Mobizon</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #5f6368;">mobizon.com.br · Pago por envio</MudText>
+                    </CardHeaderContent>
+                    <CardHeaderActions>
+                        @if (_ativos.GetValueOrDefault(TipoIntegracao.Sms))
+                        {
+                            <MudChip T="string" Color="Color.Success" Size="Size.Small">Ativo</MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Color="Color.Default" Size="Size.Small">Inativo</MudChip>
+                        }
+                    </CardHeaderActions>
+                </MudCardHeader>
+                <MudCardContent Style="flex: 1;">
+                    <MudText Typo="Typo.body2" Style="color: #5f6368;" Class="mb-3">
+                        Envia SMS automáticos para motoristas e administradores quando alertas são gerados:
+                        manutenções vencendo, documentos próximos do prazo e multas registradas.
+                    </MudText>
+                    <MudText Typo="Typo.caption" Style="color: #9e9e9e;">
+                        <MudIcon Icon="@Icons.Material.Rounded.Hub" Size="Size.Small" Style="vertical-align: middle; margin-right: 2px;" />
+                        Usado em: <strong>Alertas</strong> · <strong>Notificações</strong>
+                    </MudText>
+                </MudCardContent>
+                <MudDivider />
+                <MudCardActions Class="pa-3">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.Settings"
+                               OnClick="AbrirDialogSms"
+                               Style="border-radius: 10px; text-transform: none;">
+                        Configurar
+                    </MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+
+    </MudGrid>
+
+    @* — Seção: Dados externos e notificações (sem configuração) — *@
+    <MudText Typo="Typo.overline" Style="font-weight: 700; color: #5f6368; letter-spacing: 1px;" Class="mb-2 d-block">
+        Dados externos e notificações — sem configuração adicional
+    </MudText>
+    <MudGrid Spacing="3">
+
+        @* Card FIPE *@
+        <MudItem xs="12" md="4">
+            <MudCard Elevation="1" Style="border-radius: 16px; display: flex; flex-direction: column; height: 100%;">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudAvatar Style="background: rgba(56,142,60,0.1);">
+                            <MudIcon Icon="@Icons.Material.Rounded.DirectionsCar" Style="color: #388e3c;" />
+                        </MudAvatar>
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6" Style="font-weight: 700;">Tabela FIPE</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #5f6368;">parallelum.com.br</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent Style="flex: 1;">
+                    <MudText Typo="Typo.body2" Style="color: #5f6368;" Class="mb-3">
+                        Consulta o valor de mercado dos veículos pela tabela FIPE oficial.
+                        Exibido nos detalhes de cada veículo e no relatório de custos para análise patrimonial.
+                    </MudText>
+                    <MudText Typo="Typo.caption" Style="color: #9e9e9e;">
+                        <MudIcon Icon="@Icons.Material.Rounded.Hub" Size="Size.Small" Style="vertical-align: middle; margin-right: 2px;" />
+                        Usado em: <strong>Veículos</strong> · <strong>Relatórios</strong>
+                    </MudText>
+                </MudCardContent>
+                <MudDivider />
+                <MudCardActions Class="pa-3" Style="justify-content: space-between; align-items: center;">
+                    <MudText Typo="Typo.body2" Style="color: #5f6368;">Ativar integração</MudText>
+                    <MudSwitch Value="@(_ativos.GetValueOrDefault(TipoIntegracao.Fipe))"
+                               ValueChanged="@((bool v) => ToggleGratuitaAsync(TipoIntegracao.Fipe, v))"
+                               Color="Color.Success" />
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+
+        @* Card Geocoding *@
+        <MudItem xs="12" md="4">
+            <MudCard Elevation="1" Style="border-radius: 16px; display: flex; flex-direction: column; height: 100%;">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudAvatar Style="background: rgba(56,142,60,0.1);">
+                            <MudIcon Icon="@Icons.Material.Rounded.Map" Style="color: #388e3c;" />
+                        </MudAvatar>
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6" Style="font-weight: 700;">Geocoding</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #5f6368;">openstreetmap.org</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent Style="flex: 1;">
+                    <MudText Typo="Typo.body2" Style="color: #5f6368;" Class="mb-3">
+                        Converte coordenadas GPS em endereços legíveis (ex: "Av. Paulista, SP") e endereços em
+                        coordenadas. Enriquece a tela de rastreamento e o cadastro de viagens.
+                    </MudText>
+                    <MudText Typo="Typo.caption" Style="color: #9e9e9e;">
+                        <MudIcon Icon="@Icons.Material.Rounded.Hub" Size="Size.Small" Style="vertical-align: middle; margin-right: 2px;" />
+                        Usado em: <strong>Rastreamento</strong> · <strong>Viagens</strong>
+                    </MudText>
+                </MudCardContent>
+                <MudDivider />
+                <MudCardActions Class="pa-3" Style="justify-content: space-between; align-items: center;">
+                    <MudText Typo="Typo.body2" Style="color: #5f6368;">Ativar integração</MudText>
+                    <MudSwitch Value="@(_ativos.GetValueOrDefault(TipoIntegracao.Geocoding))"
+                               ValueChanged="@((bool v) => ToggleGratuitaAsync(TipoIntegracao.Geocoding, v))"
+                               Color="Color.Success" />
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+
+        @* Card Clima *@
+        <MudItem xs="12" md="4">
+            <MudCard Elevation="1" Style="border-radius: 16px; display: flex; flex-direction: column; height: 100%;">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudAvatar Style="background: rgba(56,142,60,0.1);">
+                            <MudIcon Icon="@Icons.Material.Rounded.Cloud" Style="color: #388e3c;" />
+                        </MudAvatar>
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6" Style="font-weight: 700;">Previsão do Tempo</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #5f6368;">open-meteo.com</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent Style="flex: 1;">
+                    <MudText Typo="Typo.body2" Style="color: #5f6368;" Class="mb-3">
+                        Exibe condições climáticas atuais e previsão de 5 dias para o destino das viagens
+                        e a posição atual dos veículos em campo. Ajuda a antecipar riscos na rota.
+                    </MudText>
+                    <MudText Typo="Typo.caption" Style="color: #9e9e9e;">
+                        <MudIcon Icon="@Icons.Material.Rounded.Hub" Size="Size.Small" Style="vertical-align: middle; margin-right: 2px;" />
+                        Usado em: <strong>Rastreamento</strong> · <strong>Viagens</strong> · <strong>Dashboard</strong>
+                    </MudText>
+                </MudCardContent>
+                <MudDivider />
+                <MudCardActions Class="pa-3" Style="justify-content: space-between; align-items: center;">
+                    <MudText Typo="Typo.body2" Style="color: #5f6368;">Ativar integração</MudText>
+                    <MudSwitch Value="@(_ativos.GetValueOrDefault(TipoIntegracao.Clima))"
+                               ValueChanged="@((bool v) => ToggleGratuitaAsync(TipoIntegracao.Clima, v))"
+                               Color="Color.Success" />
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+
+        @* Card E-mail *@
+        <MudItem xs="12" md="4">
+            <MudCard Elevation="1" Style="border-radius: 16px; display: flex; flex-direction: column; height: 100%;">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudAvatar Style="background: rgba(56,142,60,0.1);">
+                            <MudIcon Icon="@Icons.Material.Rounded.Email" Style="color: #388e3c;" />
+                        </MudAvatar>
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6" Style="font-weight: 700;">E-mail — SMTP</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #5f6368;">primefrota.com.br · Pré-configurado</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent Style="flex: 1;">
+                    <MudText Typo="Typo.body2" Style="color: #5f6368;" Class="mb-3">
+                        Envia e-mails transacionais do sistema para recuperação de senha, alertas críticos
+                        de manutenção, vencimento de documentos e multas registradas.
+                    </MudText>
+                    <MudText Typo="Typo.caption" Style="color: #9e9e9e;">
+                        <MudIcon Icon="@Icons.Material.Rounded.Hub" Size="Size.Small" Style="vertical-align: middle; margin-right: 2px;" />
+                        Usado em: <strong>Autenticação</strong> · <strong>Alertas</strong>
+                    </MudText>
+                </MudCardContent>
+                <MudDivider />
+                <MudCardActions Class="pa-3" Style="justify-content: space-between; align-items: center;">
+                    <MudText Typo="Typo.body2" Style="color: #5f6368;">Ativar integração</MudText>
+                    <MudSwitch Value="@(_ativos.GetValueOrDefault(TipoIntegracao.Email))"
+                               ValueChanged="@((bool v) => ToggleGratuitaAsync(TipoIntegracao.Email, v))"
+                               Color="Color.Success" />
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+
+    </MudGrid>
+</MudContainer>
+
+@* Dialog → SMS (Mobizon) *@
+<MudDialog @bind-Visible="_smsVisible" Options="_dialogOpts">
+    <TitleContent>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@Icons.Material.Rounded.Sms" Style="color: #1a73e8;" />
+            <MudText Typo="Typo.h6">Configurar SMS → Mobizon</MudText>
+        </MudStack>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="4">
+
+            @* Documentação *@
+            <MudPaper Elevation="0" Class="pa-3"
+                      Style="background: rgba(26,115,232,0.06); border: 1px solid rgba(26,115,232,0.2); border-radius: 10px;">
+                <MudText Typo="Typo.subtitle2" Style="font-weight: 700; color: #1a73e8;" Class="mb-2">
+                    <MudIcon Icon="@Icons.Material.Rounded.MenuBook" Size="Size.Small" Style="vertical-align: middle; margin-right: 4px;" />
+                    Como obter sua API Key
+                </MudText>
+                <MudText Typo="Typo.body2">1. Acesse <strong>mobizon.com.br</strong> e crie uma conta</MudText>
+                <MudText Typo="Typo.body2">2. No painel, vá em <strong>API → Gerenciar Chaves</strong></MudText>
+                <MudText Typo="Typo.body2">3. Clique em <strong>"Criar nova chave"</strong> e copie o valor gerado</MudText>
+                <MudText Typo="Typo.body2">4. Cole no campo <strong>API Key</strong> abaixo e salve</MudText>
+            </MudPaper>
+
+            @* Quando dispara *@
+            <div>
+                <MudText Typo="Typo.caption"
+                         Style="font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #5f6368;"
+                         Class="mb-1 d-block">
+                    Eventos que disparam SMS automaticamente
+                </MudText>
+                <MudText Typo="Typo.body2">→ Manutenção vencida ou próxima do prazo</MudText>
+                <MudText Typo="Typo.body2">→ CNH ou CRLV próximos do vencimento</MudText>
+                <MudText Typo="Typo.body2">→ Multa registrada no sistema</MudText>
+            </div>
+
+            <MudDivider />
+
+            @* Campos de configuração *@
+            <MudSwitch @bind-Value="_editAtivo" Label="Integração ativa" Color="Color.Primary" />
+
+            <MudTextField Value="@GetVal("ApiKey")" ValueChanged="@((string v) => SetVal("ApiKey", v))"
+                          Label="API Key" Variant="Variant.Outlined" Required="true"
+                          InputType="InputType.Password"
+                          HelperText="Chave gerada no painel da Mobizon → nunca compartilhe este valor" />
+
+            <MudTextField Value="@GetVal("ApiDomain")" ValueChanged="@((string v) => SetVal("ApiDomain", v))"
+                          Label="Domínio da API" Variant="Variant.Outlined"
+                          Placeholder="api.mobizon.com.br"
+                          HelperText="Padrão: api.mobizon.com.br → não altere salvo orientação do suporte Mobizon" />
+
+            <MudTextField Value="@GetVal("TelefoneTeste")" ValueChanged="@((string v) => SetVal("TelefoneTeste", v))"
+                          Label="Telefone para Teste (opcional)" Variant="Variant.Outlined"
+                          Placeholder="(11) 99999-9999"
+                          HelperText='Número que receberá o SMS ao clicar em "Testar Conexão"' />
+
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _smsVisible = false)" Disabled="_salvando">Cancelar</MudButton>
+        <MudButton Color="Color.Info" Variant="Variant.Text"
+                   Disabled="@(!_editAtivo || _testando || _salvando)"
+                   OnClick="@(() => TestarAsync(TipoIntegracao.Sms))">
+            @(_testando ? "Testando..." : "Testar Conexão")
+        </MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled"
+                   OnClick="SalvarAsync" Disabled="_salvando">
+            @(_salvando ? "Salvando..." : "Salvar")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Integrações", null, disabled: true)
+    ];
+
+    private bool _loading = true;
+    private bool _smsVisible;
+    private bool _salvando;
+    private bool _testando;
+
+    private TipoIntegracao _editTipo;
+    private bool _editAtivo;
+    private Dictionary<string, string> _editConfig = new();
+
+    // Estado atual carregado da API
+    private Dictionary<TipoIntegracao, bool> _ativos = new();
+    private Dictionary<TipoIntegracao, Dictionary<string, string>> _configs = new();
+
+    private static readonly DialogOptions _dialogOpts = new() {
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true,
+        CloseOnEscapeKey = true
+    };
+
+    protected override async Task OnInitializedAsync() {
+        _loading = true;
+        var salvas = await IntegracaoApi.GetAllAsync();
+        foreach (var s in salvas) {
+            _ativos[s.Tipo] = s.Ativo;
+            _configs[s.Tipo] = new Dictionary<string, string>(s.Configuracoes);
+        }
+        _loading = false;
+    }
+
+    // ── Integrações Pagas ─────────────────────────────────────────
+
+    private void AbrirDialogSms() {
+        _editTipo = TipoIntegracao.Sms;
+        _editAtivo = _ativos.GetValueOrDefault(TipoIntegracao.Sms, false);
+        _editConfig = new Dictionary<string, string>(_configs.GetValueOrDefault(TipoIntegracao.Sms, new()));
+        _smsVisible = true;
+    }
+
+    private async Task SalvarAsync() {
+        _salvando = true;
+        var provedor = _editTipo == TipoIntegracao.Sms ? "mobizon" : "smtp";
+        var dto = new SalvarIntegracaoDto(_editTipo, provedor, _editConfig, _editAtivo);
+        var r = await IntegracaoApi.SalvarAsync(dto);
+
+        if (r.Success) {
+            _ativos[_editTipo] = _editAtivo;
+            _configs[_editTipo] = new Dictionary<string, string>(_editConfig);
+            Snackbar.Add("Configurações salvas com sucesso.", Severity.Success);
+            _smsVisible = false;
+        } else {
+            Snackbar.Add(r.Error!, Severity.Error);
+        }
+        _salvando = false;
+    }
+
+    private async Task TestarAsync(TipoIntegracao tipo) {
+        _testando = true;
+        StateHasChanged();
+        var result = await IntegracaoApi.TestarAsync(tipo);
+        if (result != null) {
+            Snackbar.Add(result.Mensagem, result.Sucesso ? Severity.Success : Severity.Warning);
+        } else {
+            Snackbar.Add("Erro ao testar conexão. Verifique as configurações.", Severity.Error);
+        }
+        _testando = false;
+    }
+
+    // ── Integrações Gratuitas ─────────────────────────
+
+    private async Task ToggleGratuitaAsync(TipoIntegracao tipo, bool novoValor) {
+        _ativos[tipo] = novoValor; 
+        StateHasChanged();
+
+        var provedores = new Dictionary<TipoIntegracao, string> {
+            [TipoIntegracao.Fipe] = "parallelum",
+            [TipoIntegracao.Geocoding] = "nominatim",
+            [TipoIntegracao.Clima] = "open-meteo",
+            [TipoIntegracao.Email] = "smtp"
+        };
+
+        var dto = new SalvarIntegracaoDto(tipo, provedores[tipo], new Dictionary<string, string>(), novoValor);
+        var r = await IntegracaoApi.SalvarAsync(dto);
+
+        if (r.Success) {
+            Snackbar.Add(novoValor ? "Integração ativada." : "Integração desativada.", Severity.Success);
+        } else {
+            _ativos[tipo] = !novoValor; // reverte em caso de erro
+            Snackbar.Add(r.Error!, Severity.Error);
+            StateHasChanged();
+        }
+    }
+
+    //// ── Helpers ─────────────────────────────────────────────────────────
+
+    private string GetVal(string key) => _editConfig.GetValueOrDefault(key, "");
+    private void SetVal(string key, string value) => _editConfig[key] = value;
+}

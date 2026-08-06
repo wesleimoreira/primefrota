@@ -1,0 +1,475 @@
+@page "/relatorios"
+@attribute [Authorize(Roles = "Admin,Administrativo")]
+@inject IRelatorioApiService RelatorioService
+@inject ICustoApiService CustoService
+@inject ISnackbar Snackbar
+@using System.Globalization
+
+<PageTitle>Relatórios</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="pa-4">
+
+    @if (_loading || _loadingHistorico)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+    }
+
+    <PageHeader BreadcrumbItems="_breadcrumbs">
+        <TitleContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                <MudText Typo="Typo.h5" Style="font-weight: 600;">Relatórios</MudText>
+                <MudIconButton Icon="@Icons.Material.Rounded.Info" Size="Size.Small" Color="Color.Default" OnClick="@(() => _showInfo = !_showInfo)" />
+            </MudStack>
+        </TitleContent>
+        <Actions>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Style="flex-wrap:wrap;">
+                <MudButton Variant="Variant.Outlined" Color="@(_activeTab == 0 ? Color.Primary : Color.Default)" StartIcon="@Icons.Material.Rounded.SpaceDashboard" OnClick="@(() => _activeTab = 0)" Style="border-radius:12px; text-transform:none;">
+                    Visão Geral
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="@(_activeTab == 1 ? Color.Primary : Color.Default)" StartIcon="@Icons.Material.Filled.AttachMoney" OnClick="@(() => _activeTab = 1)" Style="border-radius:12px; text-transform:none;">
+                    Custos
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="@(_activeTab == 2 ? Color.Primary : Color.Default)" StartIcon="@Icons.Material.Rounded.LocalGasStation" OnClick="@(() => _activeTab = 2)" Style="border-radius:12px; text-transform:none;">
+                    Consumo
+                </MudButton>
+            </MudStack>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Refresh" OnClick="CarregarTudoAsync" Disabled="@(_loading || _loadingHistorico)" Style="border-radius: 14px; text-transform: none;">
+                Atualizar
+            </MudButton>
+        </Actions>
+    </PageHeader>
+
+    <MudCollapse Expanded="_showInfo">
+        <MudAlert Severity="Severity.Info" Class="mb-4" ShowCloseIcon="true" CloseIconClicked="@(() => _showInfo = false)">
+            <MudText Typo="Typo.body2" Class="mb-2">
+                Painel centralizado para monitoramento e análise da frota, organizado em três abas:
+            </MudText>
+            <MudList T="string" Dense="true" Padding="false">
+                <MudListItem T="string" Icon="@Icons.Material.Filled.Dashboard" IconColor="Color.Info">
+                    <MudText Typo="Typo.body2">
+                        <strong>Visão Geral</strong> — Indicadores operacionais em tempo real (total de veículos, motoristas ativos,
+                        viagens em andamento e manutenções abertas), além de alertas para documentos próximos ao vencimento
+                        (IPVA, licenciamento e seguro).
+                    </MudText>
+                </MudListItem>
+                <MudListItem T="string" Icon="@Icons.Material.Filled.AttachMoney" IconColor="Color.Info">
+                    <MudText Typo="Typo.body2">
+                        <strong>Custos</strong> — Histórico financeiro dos últimos 6 meses, resumo de gastos por categoria
+                        (combustível, manutenções e multas) e comparativo detalhado entre veículos para qualquer período selecionado.
+                    </MudText>
+                </MudListItem>
+                <MudListItem T="string" Icon="@Icons.Material.Filled.LocalGasStation" IconColor="Color.Info">
+                    <MudText Typo="Typo.body2">
+                        <strong>Consumo</strong> — Eficiência de combustível por veículo em km/L, com classificação visual
+                        de desempenho: <strong>Ótimo</strong>, <strong>Regular</strong> ou <strong>Crítico</strong>.
+                    </MudText>
+                </MudListItem>
+            </MudList>
+        </MudAlert>
+    </MudCollapse>
+
+    @* — Aba 0: Visão Geral — *@
+    @if (_activeTab == 0)
+    {
+        @* - KPIs - *@
+        @if (_resumo != null)
+        {
+            <MudGrid Spacing="3" Class="mb-4">
+                <MudItem xs="6" sm="4" md="2">
+                    @KpiCard("Veículos", _resumo.TotalVeiculos.ToString(), Icons.Material.Rounded.DirectionsCar, "#1a73e8")
+                </MudItem>
+                <MudItem xs="6" sm="4" md="2">
+                    @KpiCard("Ativos", _resumo.VeiculosAtivos.ToString(), Icons.Material.Rounded.CheckCircle, "#388e3c")
+                </MudItem>
+                <MudItem xs="6" sm="4" md="2">
+                    @KpiCard("Em Manutenção", _resumo.VeiculosEmManutencao.ToString(), Icons.Material.Rounded.Build, "#f57c00")
+                </MudItem>
+                <MudItem xs="6" sm="4" md="2">
+                    @KpiCard("Motoristas", _resumo.TotalMotoristas.ToString(), Icons.Material.Rounded.People, "#7b1fa2")
+                </MudItem>
+                <MudItem xs="6" sm="4" md="2">
+                    @KpiCard("Viagens Ativas", _resumo.ViagensAtivas.ToString(), Icons.Material.Rounded.Route, "#0288d1")
+                </MudItem>
+                <MudItem xs="6" sm="4" md="2">
+                    @KpiCard("Manutenções", _resumo.ManutencoesAtivas.ToString(), Icons.Material.Rounded.Engineering, "#d32f2f")
+                </MudItem>
+            </MudGrid>
+        }
+
+        @* - Documentos vencendo - *@
+        <MudPaper Elevation="1" Class="pa-4" Style="border-radius: 16px;">
+            <MudText Typo="Typo.subtitle1" Style="font-weight: 700; margin-bottom: 12px;">
+                <MudIcon Icon="@Icons.Material.Rounded.Warning" Class="mr-1" Style="vertical-align: middle; color: #d32f2f;" />
+                Documentos Próximos ao Vencimento
+            </MudText>
+
+            @if (_documentosVencendo.Count == 0 && !_loading)
+            {
+                <div style="text-align: center; padding: 24px; color: #9e9e9e;">
+                    <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" Style="font-size: 2.5rem; color: #388e3c; opacity: 0.6;" />
+                    <MudText Typo="Typo.body2" Class="mt-2">Nenhum documento próximo ao vencimento</MudText>
+                </div>
+            }
+            else
+            {
+                <MudTable Items="_documentosVencendo" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Style="border-radius: 12px;">
+                    <HeaderContent>
+                        <MudTh>Veículo</MudTh>
+                        <MudTh>Documentos</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">@context.Placa</MudText>
+                            <MudText Typo="Typo.caption" Style="color: #5f6368;">@context.Modelo</MudText>
+                        </MudTd>
+                        <MudTd>
+                            <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
+                                @foreach (var doc in context.DocumentosProximosVencimento)
+                                {
+                                    <MudChip T="string" Color="Color.Warning" Size="Size.Small" Variant="Variant.Filled">
+                                        @doc
+                                    </MudChip>
+                                }
+                            </MudStack>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudPaper>
+    }
+
+    @* — Aba 1: Custos — *@
+    @if (_activeTab == 1)
+    {
+        @* ── Histórico 6 meses ── *@
+        @if (_historico?.Meses.Count > 0)
+        {
+            <MudText Typo="Typo.h6" Class="mb-3">Histórico — últimos 6 meses</MudText>
+            <MudPaper Elevation="0" Class="pa-4 mb-6"
+                      Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider);">
+                <MudChart ChartType="ChartType.Bar"
+                          ChartSeries="@_series"
+                          ChartLabels="@_mesesLabels"
+                          Width="100%" Height="280px"
+                          ChartOptions="@_chartOptions" />
+            </MudPaper>
+        }
+        else if (_loadingHistorico)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="310px"
+                         Style="border-radius: 20px; margin-bottom: 24px;" />
+        }
+
+        @* ── Filtro de período ── *@
+        <MudPaper Elevation="0" Class="pa-4 mb-4"
+                  Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider);">
+            <MudGrid Spacing="3">
+                <MudItem xs="12" sm="5">
+                    <MudDatePicker @bind-Date="_dataInicio" Label="Data Início"
+                                   Variant="Variant.Outlined" DateFormat="dd/MM/yyyy" />
+                </MudItem>
+                <MudItem xs="12" sm="5">
+                    <MudDatePicker @bind-Date="_dataFim" Label="Data Fim"
+                                   Variant="Variant.Outlined" DateFormat="dd/MM/yyyy" />
+                </MudItem>
+                <MudItem xs="12" sm="2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                               OnClick="BuscarCustos" Disabled="_loadingCustos"
+                               Style="border-radius: 14px; text-transform: none; height: 56px;">
+                        @if (_loadingCustos)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                        }
+                        else
+                        {
+                            <span>Buscar</span>
+                        }
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @if (_resumoCustos is not null)
+        {
+            @* ── Cards de resumo ── *@
+            <MudGrid Spacing="3" Class="mb-6">
+                <MudItem xs="6" sm="3">
+                    <MudPaper Elevation="0" Class="pa-4 text-center"
+                              Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider);">
+                        <MudIcon Icon="@Icons.Material.Rounded.LocalGasStation" Color="Color.Primary" Size="Size.Medium" />
+                        <MudText Typo="Typo.caption" Class="mt-1" Style="opacity: 0.6; display: block;">Combustível</MudText>
+                        <MudText Typo="Typo.h6" Style="font-weight: 700;">@Moeda(_resumoCustos.TotalAbastecimentos)</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <MudPaper Elevation="0" Class="pa-4 text-center"
+                              Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider);">
+                        <MudIcon Icon="@Icons.Material.Rounded.Build" Color="Color.Warning" Size="Size.Medium" />
+                        <MudText Typo="Typo.caption" Class="mt-1" Style="opacity: 0.6; display: block;">Manutenções</MudText>
+                        <MudText Typo="Typo.h6" Style="font-weight: 700;">@Moeda(_resumoCustos.TotalManutencoes)</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <MudPaper Elevation="0" Class="pa-4 text-center"
+                              Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider);">
+                        <MudIcon Icon="@Icons.Material.Rounded.Gavel" Color="Color.Error" Size="Size.Medium" />
+                        <MudText Typo="Typo.caption" Class="mt-1" Style="opacity: 0.6; display: block;">Multas</MudText>
+                        <MudText Typo="Typo.h6" Style="font-weight: 700;">@Moeda(_resumoCustos.TotalMultas)</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <MudPaper Elevation="0" Class="pa-4 text-center"
+                              Style="border-radius: 20px; background: linear-gradient(135deg, #1a73e8, #4a9af5);">
+                        <MudIcon Icon="@Icons.Material.Rounded.AccountBalance" Style="color: white;" Size="Size.Medium" />
+                        <MudText Typo="Typo.caption" Class="mt-1" Style="color: rgba(255,255,255,0.8); display: block;">Total Geral</MudText>
+                        <MudText Typo="Typo.h6" Style="font-weight: 800; color: white;">@Moeda(_resumoCustos.CustoTotal)</MudText>
+                        <MudText Typo="Typo.caption" Style="color: rgba(255,255,255,0.7);">
+                            Média: @Moeda(_resumoCustos.CustoMedioPorVeiculo)/veículo
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+
+            @* ── Comparativo por veículo ── *@
+            @if (_comparativo?.Veiculos.Count > 0)
+            {
+                <MudText Typo="Typo.h6" Class="mb-3">Por Veículo</MudText>
+                <MudTable Items="_comparativo.Veiculos" Hover="true" Dense="true" Elevation="0"
+                          Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+                    <HeaderContent>
+                        <MudTh>Placa</MudTh>
+                        <MudTh>Modelo</MudTh>
+                        <MudTh Style="text-align: right;">Combustível</MudTh>
+                        <MudTh Style="text-align: right;">Manutenção</MudTh>
+                        <MudTh Style="text-align: right;">Multas</MudTh>
+                        <MudTh Style="text-align: right;">Total</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Default" Label="true"
+                                     Style="border-radius: 8px; font-weight: 600; font-family: monospace;">
+                                @context.Placa
+                            </MudChip>
+                        </MudTd>
+                        <MudTd>@context.Modelo</MudTd>
+                        <MudTd Style="text-align: right; color: var(--mud-palette-primary);">
+                            @Moeda(context.TotalAbastecimentos)
+                        </MudTd>
+                        <MudTd Style="text-align: right; color: var(--mud-palette-warning);">
+                            @Moeda(context.TotalManutencoes)
+                        </MudTd>
+                        <MudTd Style="text-align: right; color: var(--mud-palette-error);">
+                            @Moeda(context.TotalMultas)
+                        </MudTd>
+                        <MudTd Style="text-align: right; font-weight: 700;">
+                            @Moeda(context.CustoTotal)
+                        </MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent>
+                        <MudText Typo="Typo.body2" Align="Align.Center" Class="pa-4" Style="opacity: 0.5;">
+                            Nenhum custo no período
+                        </MudText>
+                    </NoRecordsContent>
+                </MudTable>
+            }
+        }
+        else if (!_loadingCustos && _buscaRealizada)
+        {
+            <MudPaper Elevation="0" Class="pa-6 text-center"
+                      Style="border-radius: 20px; border: 1px solid var(--mud-palette-divider);">
+                <MudIcon Icon="@Icons.Material.Rounded.SearchOff" Size="Size.Large" Style="opacity: 0.3;" />
+                <MudText Typo="Typo.body1" Class="mt-2" Style="opacity: 0.5;">
+                    Nenhum custo encontrado no período selecionado.
+                </MudText>
+            </MudPaper>
+        }
+    }
+
+    @* — Aba 2: Consumo — *@
+    @if (_activeTab == 2)
+    {
+        <MudPaper Elevation="1" Class="pa-4" Style="border-radius: 16px;">
+            <MudText Typo="Typo.subtitle1" Style="font-weight: 700; margin-bottom: 12px;">
+                <MudIcon Icon="@Icons.Material.Rounded.LocalGasStation" Class="mr-1" Style="vertical-align: middle; color: #f57c00;" />
+                Consumo Médio por Veículo
+            </MudText>
+
+            @if (_consumoMedio.Count == 0 && !_loading)
+            {
+                <div style="text-align: center; padding: 24px; color: #9e9e9e;">
+                    <MudIcon Icon="@Icons.Material.Rounded.LocalGasStation" Style="font-size: 2.5rem; opacity: 0.3;" />
+                    <MudText Typo="Typo.body2" Class="mt-2">Nenhum dado de consumo disponível</MudText>
+                </div>
+            }
+            else
+            {
+                <MudTable Items="_consumoMedio" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm"
+                          Elevation="0" Style="border-radius: 12px;">
+                    <HeaderContent>
+                        <MudTh>Veículo</MudTh>
+                        <MudTh Style="text-align: right;">Total Km</MudTh>
+                        <MudTh Style="text-align: right;">Total Litros</MudTh>
+                        <MudTh Style="text-align: right;">Km/L</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">@context.Placa</MudText>
+                            <MudText Typo="Typo.caption" Style="color: #5f6368;">@context.Modelo</MudText>
+                        </MudTd>
+                        <MudTd Style="text-align: right;">@context.TotalKm.ToString("N0") km</MudTd>
+                        <MudTd Style="text-align: right;">@context.TotalLitros.ToString("N1") L</MudTd>
+                        <MudTd Style="text-align: right;">
+                            <MudChip T="string"
+                                     Color="@(context.ConsumoMedioKmL >= 10 ? Color.Success : context.ConsumoMedioKmL >= 7 ? Color.Warning : Color.Error)"
+                                     Size="Size.Small" Variant="Variant.Filled">
+                                @context.ConsumoMedioKmL.ToString("F1") km/L
+                            </MudChip>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudPaper>
+    }
+
+</MudContainer>
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Relatórios", null, disabled: true)
+    ];
+
+    private int _activeTab;
+    private bool _loading = true;
+    private bool _loadingHistorico = true;
+    private bool _loadingCustos;
+    private bool _buscaRealizada;
+    private bool _showInfo;
+
+    // ── Visão Geral ─────────────────────────────
+    private ResumoFrotaDto? _resumo;
+    private List<ConsumoMedioDto> _consumoMedio = [];
+    private List<DocumentoVencendoDto> _documentosVencendo = [];
+
+    // ── Custos ─────────────────────────────
+    private DateTime? _dataInicio = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateTime? _dataFim = DateTime.Today;
+    private CustoFrotaDto? _resumoCustos;
+    private CustoComparativoDto? _comparativo;
+    private CustoHistoricoDto? _historico;
+
+    private List<ChartSeries<double>> _series = [];
+    private string[] _mesesLabels = [];
+    private readonly BarChartOptions _chartOptions = new() { YAxisTicks = 4, MaxNumYAxisTicks = 5 };
+
+    private static readonly CultureInfo _ptBR = CultureInfo.GetCultureInfo("pt-BR");
+
+    protected override async Task OnInitializedAsync() {
+        await Task.WhenAll(
+            CarregarDadosGeraisAsync(),
+            CarregarHistorico(),
+            BuscarCustos()
+        );
+    }
+
+    private async Task CarregarTudoAsync() {
+        await Task.WhenAll(
+            CarregarDadosGeraisAsync(),
+            CarregarHistorico(),
+            BuscarCustos()
+        );
+    }
+
+    // ── Visão Geral ──
+    private async Task CarregarDadosGeraisAsync() {
+        _loading = true;
+        try {
+            await Task.WhenAll(
+                CarregarResumoAsync(),
+                CarregarConsumoAsync(),
+                CarregarDocumentosAsync()
+            );
+        }
+        finally {
+            _loading = false;
+        }
+    }
+
+    private async Task CarregarResumoAsync() {
+        _resumo = await RelatorioService.GetResumoFrotaAsync();
+    }
+
+    private async Task CarregarConsumoAsync() {
+        _consumoMedio = await RelatorioService.GetConsumoMedioAsync();
+    }
+
+    private async Task CarregarDocumentosAsync() {
+        _documentosVencendo = await RelatorioService.GetDocumentosVencendoAsync();
+    }
+
+    // ── Custos ──
+    private async Task CarregarHistorico() {
+        _loadingHistorico = true;
+        try {
+            _historico = await CustoService.GetHistoricoAsync(6);
+            if (_historico?.Meses.Count > 0)
+                AtualizarSeries();
+        }
+        catch {
+            // histórico não bloqueia a página
+        }
+        finally {
+            _loadingHistorico = false;
+        }
+    }
+
+    private void AtualizarSeries() {
+        if (_historico is null) return;
+
+        _mesesLabels = _historico.Meses
+            .Select(m => new DateTime(m.Ano, m.Mes, 1).ToString("MMM/yy", _ptBR))
+            .ToArray();
+
+        _series =
+        [
+            new ChartSeries<double> { Name = "Combustível", Data = _historico.Meses.Select(m => (double)m.TotalAbastecimentos).ToArray() },
+            new ChartSeries<double> { Name = "Manutenções", Data = _historico.Meses.Select(m => (double)m.TotalManutencoes).ToArray() },
+            new ChartSeries<double> { Name = "Multas",       Data = _historico.Meses.Select(m => (double)m.TotalMultas).ToArray() },
+        ];
+    }
+
+    private async Task BuscarCustos() {
+        if (_dataInicio is null || _dataFim is null) {
+            Snackbar.Add("Selecione o período.", Severity.Warning);
+            return;
+        }
+
+        _loadingCustos = true;
+        _buscaRealizada = false;
+        try {
+            var resumoTask = CustoService.GetCustoFrotaAsync(_dataInicio.Value, _dataFim.Value);
+            var comparativoTask = CustoService.GetComparativoAsync(_dataInicio.Value, _dataFim.Value);
+            await Task.WhenAll(resumoTask, comparativoTask);
+            _resumoCustos = resumoTask.Result;
+            _comparativo = comparativoTask.Result;
+        }
+        catch {
+            Snackbar.Add("Erro ao carregar custos.", Severity.Error);
+        }
+        finally {
+            _loadingCustos = false;
+            _buscaRealizada = true;
+        }
+    }
+
+    private static string Moeda(decimal valor) =>
+        valor.ToString("C", _ptBR);
+
+    private RenderFragment KpiCard(string label, string valor, string icon, string cor) => __builder => {
+        <MudPaper Elevation="1" Class="pa-3" Style="border-radius: 14px; text-align: center;">
+            <MudIcon Icon="@icon" Style="@($"color: {cor}; font-size: 1.8rem;")" />
+            <MudText Typo="Typo.h6" Style="font-weight: 800; line-height: 1.2;">@valor</MudText>
+            <MudText Typo="Typo.caption" Style="color: #5f6368;">@label</MudText>
+        </MudPaper>
+    };
+}

@@ -1,0 +1,109 @@
+name: Deploy Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Tag da imagem Docker'
+        required: false
+        default: 'latest'
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Production VPS
+    runs-on: ubuntu-latest
+    environment: production
+
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Copy configs to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_SSH_PORT }}
+          source: "docker-compose.yml,nginx/nginx.conf"
+          target: "/opt/frota"
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        env:
+          GHCR_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          IMAGE_TAG: ${{ github.event.inputs.image_tag || 'latest' }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_SSH_PORT }}
+          envs: GHCR_TOKEN,REPO_OWNER,IMAGE_TAG
+          command_timeout: 10m
+          script: |
+
+            set -e
+
+            cd /opt/frota
+
+            REPO_OWNER_LOWER=$(echo "${REPO_OWNER}" | tr '[:upper:]' '[:lower:]')
+
+            IMAGE_API="ghcr.io/${REPO_OWNER_LOWER}/frota-api:${IMAGE_TAG}"
+            IMAGE_WEB="ghcr.io/${REPO_OWNER_LOWER}/frota-web:${IMAGE_TAG}"
+
+            echo "==> Login no GHCR"
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "${REPO_OWNER_LOWER}" --password-stdin
+
+            echo "==> Pull API"
+            docker pull ${IMAGE_API}
+
+            echo "==> Pull WEB"
+            docker pull ${IMAGE_WEB}
+
+            echo "==> Atualizando .env"
+
+            if grep -q "^FROTA_API_IMAGE=" .env 2>/dev/null; then
+              sed -i "s|^FROTA_API_IMAGE=.*|FROTA_API_IMAGE=${IMAGE_API}|" .env
+            else
+              echo "FROTA_API_IMAGE=${IMAGE_API}" >> .env
+            fi
+
+            if grep -q "^FROTA_WEB_IMAGE=" .env 2>/dev/null; then
+              sed -i "s|^FROTA_WEB_IMAGE=.*|FROTA_WEB_IMAGE=${IMAGE_WEB}|" .env
+            else
+              echo "FROTA_WEB_IMAGE=${IMAGE_WEB}" >> .env
+            fi
+
+            echo "==> Subindo containers"
+            docker compose up -d --remove-orphans
+
+            echo "==> Verificando API"
+
+            for i in {1..30}
+            do
+              STATUS=$(docker inspect --format='{{.State.Health.Status}}' frota_api 2>/dev/null || echo "starting")
+
+              if [ "$STATUS" = "healthy" ]; then
+                echo "API saudável"
+                break
+              fi
+
+              echo "Tentativa $i - Status: $STATUS"
+              sleep 10
+            done
+
+            echo "==> Limpando imagens antigas"
+            docker image prune -f
+
+            echo "==> Deploy finalizado"
+
+            docker compose ps

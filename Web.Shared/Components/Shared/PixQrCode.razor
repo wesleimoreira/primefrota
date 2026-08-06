@@ -1,0 +1,85 @@
+@inject HttpClient Http
+@inject ISnackbar Snackbar
+@using Application.DTOs.Admin
+@using System.Net.Http.Json
+
+@if (Visible)
+{
+    <MudPaper Elevation="0" Class="pa-4 mt-4" Style="border-radius: 16px; border: 1px solid rgba(0,0,0,0.06);">
+        <MudStack AlignItems="AlignItems.Center" Spacing="3">
+            <MudText Typo="Typo.h6" Style="font-weight: 700;">
+                Pagamento via PIX — @Valor.ToString("C2", new System.Globalization.CultureInfo("pt-BR"))
+            </MudText>
+
+            @if (_loading)
+            {
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+            }
+            else if (_pix is not null)
+            {
+                <img src="data:image/png;base64,@_pix.QrCodeBase64"
+                     style="width: 220px; height: 220px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.08);"
+                     alt="QR Code PIX" />
+
+                <MudTextField Value="@_pix.Payload" Label="Pix Copia e Cola"
+                              Variant="Variant.Outlined" ReadOnly="true" FullWidth="true"
+                              Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Rounded.ContentCopy"
+                              OnAdornmentClick="CopiarAsync" />
+
+                <MudText Typo="Typo.body2" Align="Align.Center" Style="color: #5f6368;">
+                    Após o pagamento, envie o comprovante para o suporte.<br />
+                    A liberação ocorre em até 24h.
+                </MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Style="color: #d32f2f;">Não foi possível gerar o QR Code.</MudText>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CarregarAsync"
+                           Style="text-transform: none; border-radius: 10px;">
+                    Tentar novamente
+                </MudButton>
+            }
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public decimal Valor { get; set; }
+    [Parameter] public string Descricao { get; set; } = string.Empty;
+    [Parameter] public bool Visible { get; set; }
+
+    private PixResponseDto? _pix;
+    private bool _loading;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible && _pix is null)
+            await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        _loading = true;
+        try
+        {
+            var dto = new PixRequestDto(Valor, Descricao);
+            var response = await Http.PostAsJsonAsync("api/admin/pix", dto);
+            if (response.IsSuccessStatusCode)
+                _pix = await response.Content.ReadFromJsonAsync<PixResponseDto>();
+        }
+        catch
+        {
+            _pix = null;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task CopiarAsync()
+    {
+        Snackbar.Add("Payload copiado! Cole no app do seu banco.", Severity.Success);
+        return Task.CompletedTask;
+    }
+}

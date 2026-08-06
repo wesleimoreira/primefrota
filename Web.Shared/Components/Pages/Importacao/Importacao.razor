@@ -1,0 +1,264 @@
+﻿@page "/importacao"
+@attribute [Authorize(Roles = "Admin, Administrativo")]
+@inject IImportApiService ImportService
+@inject ISnackbar Snackbar
+
+<PageHeader Title="Importação de Dados" BreadcrumbItems="_breadcrumbs" />
+
+@if (_processing)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+}
+
+<MudGrid Spacing="3">
+    @foreach (var item in _importItems)
+    {
+        var localItem = item;
+        <MudItem xs="12" md="4">
+            <MudCard Elevation="0" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+                <MudCardContent>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudIcon Icon="@localItem.Icon" Color="Color.Primary" />
+                            <MudText Typo="Typo.subtitle1" Style="font-weight: 600;">@localItem.Nome</MudText>
+                        </MudStack>
+                        <MudTooltip Text="Baixar modelo">
+                            <MudIconButton Icon="@Icons.Material.Rounded.FileDownload"
+                                           Color="Color.Secondary" Size="Size.Small"
+                                           OnClick="@(() => AbrirDialogModelo(localItem))" />
+                        </MudTooltip>
+                    </MudStack>
+                    <MudText Typo="Typo.caption" Style="opacity: 0.6;" Class="mb-3">
+                        Colunas: @localItem.Colunas
+                    </MudText>
+                    <MudFileUpload T="IBrowserFile" Accept=".xlsx,.csv"
+                                   FilesChanged="@(file => localItem.Arquivo = file)"
+                                   Style="margin: 0;">
+                        <CustomContent Context="fileUpload">
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                                       StartIcon="@Icons.Material.Rounded.CloudUpload"
+                                       Style="border-radius: 14px; text-transform: none;"
+                                       OnClick="@fileUpload.OpenFilePickerAsync">
+                                @(localItem.Arquivo != null ? localItem.Arquivo.Name : "Selecionar Arquivo")
+                            </MudButton>
+                        </CustomContent>
+                    </MudFileUpload>
+                </MudCardContent>
+                <MudCardActions Class="pa-3 pt-0 d-flex gap-2">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Info" Size="Size.Small"
+                               OnClick="@(() => Validar(localItem))" Disabled="@(localItem.Arquivo == null || _processing)"
+                               Style="border-radius: 14px; text-transform: none;">
+                        Validar
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                               OnClick="@(() => Importar(localItem))" Disabled="@(localItem.Arquivo == null || _processing)"
+                               Style="border-radius: 14px; text-transform: none;">
+                        Importar
+                    </MudButton>
+                </MudCardActions>
+
+                @if (localItem.Resultado != null)
+                {
+                    <MudCardContent Class="pt-0">
+                        <MudDivider Class="mb-3" />
+                        <MudStack Row="true" Spacing="3">
+                            <MudStack Spacing="0" AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.h6">@localItem.Resultado.TotalLinhas</MudText>
+                                <MudText Typo="Typo.caption">Total</MudText>
+                            </MudStack>
+                            <MudStack Spacing="0" AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.h6" Color="Color.Success">@localItem.Resultado.Validas</MudText>
+                                <MudText Typo="Typo.caption">Válidas</MudText>
+                            </MudStack>
+                            <MudStack Spacing="0" AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.h6" Color="Color.Primary">@localItem.Resultado.Importadas</MudText>
+                                <MudText Typo="Typo.caption">Importadas</MudText>
+                            </MudStack>
+                        </MudStack>
+
+                        @if (localItem.Resultado.Erros.Any())
+                        {
+                            <MudText Typo="Typo.subtitle2" Color="Color.Error" Class="mt-3 mb-1">
+                                Erros (@localItem.Resultado.Erros.Count)
+                            </MudText>
+                            <MudSimpleTable Dense="true" Style="border-radius: 10px; font-size: 0.8rem;">
+                                <thead>
+                                    <tr><th>Linha</th><th>Campo</th><th>Erro</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var erro in localItem.Resultado.Erros.Take(10))
+                                    {
+                                        <tr>
+                                            <td>@erro.Linha</td>
+                                            <td>@erro.Campo</td>
+                                            <td>@erro.Erro</td>
+                                        </tr>
+                                    }
+                                    @if (localItem.Resultado.Erros.Count > 10)
+                                    {
+                                        <tr>
+                                            <td colspan="3" style="text-align: center; opacity: 0.5;">
+                                                ... e mais @(localItem.Resultado.Erros.Count - 10) erros
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        }
+                    </MudCardContent>
+                }
+            </MudCard>
+        </MudItem>
+    }
+</MudGrid>
+
+@if (_dialogModeloAberto)
+{
+    <div style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:9999;display:flex;align-items:center;justify-content:center;">
+        <MudPaper Elevation="24" Class="pa-6" Style="border-radius:16px;min-width:320px;max-width:420px;margin:16px;">
+            <MudStack Spacing="4">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudIcon Icon="@Icons.Material.Rounded.FileDownload" Color="Color.Primary" />
+                    <MudText Typo="Typo.h6">Baixar Modelo — @_itemModelo?.Nome</MudText>
+                </MudStack>
+                <div>
+                    <MudText Typo="Typo.body2" Style="opacity:0.7;" Class="mb-1">
+                        Escolha o formato do arquivo modelo.
+                    </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Warning">
+                        A linha de exemplo deve ser removida ou substituída antes de importar.
+                    </MudText>
+                </div>
+                <MudStack Row="true" Spacing="2" Justify="Justify.Center">
+                    <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Large"
+                               StartIcon="@Icons.Material.Rounded.TableChart"
+                               OnClick="@(() => BaixarModelo("xlsx"))"
+                               Disabled="_downloading"
+                               Style="border-radius:14px;text-transform:none;min-width:130px;">
+                        Excel (.xlsx)
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Large"
+                               StartIcon="@Icons.Material.Rounded.Description"
+                               OnClick="@(() => BaixarModelo("csv"))"
+                               Disabled="_downloading"
+                               Style="border-radius:14px;text-transform:none;min-width:130px;">
+                        CSV (.csv)
+                    </MudButton>
+                </MudStack>
+                <MudStack Row="true" Justify="Justify.FlexEnd">
+                    <MudButton Variant="Variant.Text" OnClick="@(() => _dialogModeloAberto = false)"
+                               Disabled="_downloading">
+                        Cancelar
+                    </MudButton>
+                </MudStack>
+            </MudStack>
+        </MudPaper>
+    </div>
+}
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Importação", null, disabled: true)
+    ];
+
+    private bool _processing;
+    private bool _downloading;
+    private bool _dialogModeloAberto;
+    private ImportItem? _itemModelo;
+
+    private readonly List<ImportItem> _importItems =
+    [
+        new("Veículos", "veiculos", Icons.Material.Rounded.DirectionsCar,
+            "Marca, Modelo, AnoFabricação, Placa, Combustível, CategoriaCNH"),
+        new("Motoristas", "motoristas", Icons.Material.Rounded.People,
+            "Nome, CNH, Telefone, Email, ValidadeCNH, CategoriaCNH"),
+        new("Multas", "multas", Icons.Material.Rounded.Receipt,
+            "VeiculoId (Placa ou UUID), MotoristaId (CNH ou UUID), DataOcorrência, Descrição, Local, Valor, Pontos"),
+    ];
+
+    private async Task AbrirDialogModelo(ImportItem item)
+    {
+        _itemModelo = item;
+        _dialogModeloAberto = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task BaixarModelo(string formato)
+    {
+        if (_itemModelo == null) return;
+        _downloading = true;
+        try
+        {
+            var bytes = await ImportService.BaixarTemplateAsync(_itemModelo.Entidade, formato);
+            if (bytes != null)
+            {
+                await DownloadFile(bytes, $"modelo_{_itemModelo.Entidade}.{formato}");
+                _dialogModeloAberto = false;
+            }
+            else Snackbar.Add("Erro ao gerar modelo", Severity.Error);
+        }
+        catch { Snackbar.Add("Erro ao baixar modelo", Severity.Error); }
+        finally { _downloading = false; }
+    }
+
+    private static async Task DownloadFile(byte[] bytes, string fileName)
+    {
+        var path = Path.Combine(Path.GetTempPath(), fileName);
+        await File.WriteAllBytesAsync(path, bytes);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+    }
+
+    private async Task Validar(ImportItem item)
+    {
+        await ProcessarArquivo(item, validarApenas: true);
+    }
+
+    private async Task Importar(ImportItem item)
+    {
+        await ProcessarArquivo(item, validarApenas: false);
+    }
+
+    private async Task ProcessarArquivo(ImportItem item, bool validarApenas)
+    {
+        if (item.Arquivo == null) return;
+
+        _processing = true;
+        try
+        {
+            using var stream = item.Arquivo.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            ms.Position = 0;
+
+            item.Resultado = validarApenas
+                ? await ImportService.ValidarAsync(item.Entidade, ms, item.Arquivo.Name)
+                : await ImportService.ImportarAsync(item.Entidade, ms, item.Arquivo.Name);
+
+            if (item.Resultado == null)
+            {
+                Snackbar.Add("Erro ao processar arquivo", Severity.Error);
+            }
+            else if (!validarApenas && item.Resultado.Importadas > 0)
+            {
+                Snackbar.Add($"{item.Resultado.Importadas} registros importados", Severity.Success);
+            }
+            else if (validarApenas && !item.Resultado.Erros.Any())
+            {
+                Snackbar.Add($"Todas as {item.Resultado.Validas} linhas são válidas", Severity.Success);
+            }
+        }
+        catch { Snackbar.Add("Erro ao enviar arquivo", Severity.Error); }
+        finally { _processing = false; }
+    }
+
+    private class ImportItem(string nome, string entidade, string icon, string colunas)
+    {
+        public string Nome { get; } = nome;
+        public string Entidade { get; } = entidade;
+        public string Icon { get; } = icon;
+        public string Colunas { get; } = colunas;
+        public IBrowserFile? Arquivo { get; set; }
+        public ImportResultDto? Resultado { get; set; }
+    }
+}

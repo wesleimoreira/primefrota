@@ -1,0 +1,30 @@
+User-agent: *
+Allow: /
+
+# Bloquear páginas autenticadas
+Disallow: /dashboard
+Disallow: /veiculos
+Disallow: /motoristas
+Disallow: /manutencoes
+Disallow: /abastecimentos
+Disallow: /viagens
+Disallow: /checklists
+Disallow: /alertas
+Disallow: /custos
+Disallow: /relatorios
+Disallow: /score
+Disallow: /ranking
+Disallow: /integracoes
+Disallow: /exportar
+Disallow: /importar
+Disallow: /empresa
+Disallow: /usuarios
+Disallow: /admin
+Disallow: /logs
+
+# Permitir páginas públicas
+Allow: /
+Allow: /login
+Allow: /registro
+
+Sitemap: https://www.primefrota.com.br/sitemap.xml

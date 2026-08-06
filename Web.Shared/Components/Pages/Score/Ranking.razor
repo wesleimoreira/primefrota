@@ -1,0 +1,79 @@
+﻿@page "/score/ranking"
+@attribute [Authorize(Roles = "Admin,Administrativo")]
+@inject IScoreApiService ScoreApi
+@inject NavigationManager Navigation
+
+<PageHeader Title="Ranking de Motoristas" BreadcrumbItems="_breadcrumbs" />
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_ranking.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">Nenhum score calculado ainda. Finalize viagens com pontos GPS para gerar scores.</MudAlert>
+}
+else
+{
+    <MudTable Items="@_ranking" Dense="true" Hover="true" Striped="true" Elevation="2"
+              Style="border-radius: 16px;" T="Application.DTOs.Score.RankingMotoristaDto"
+              OnRowClick="@(e => { if (e.Item != null) Navigation.NavigateTo($"/score/motorista/{e.Item.MotoristaId}"); })">
+        <HeaderContent>
+            <MudTh Style="width: 60px;">#</MudTh>
+            <MudTh>Motorista</MudTh>
+            <MudTh>Score Médio</MudTh>
+            <MudTh>Total Viagens</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>
+                @if (context.Posicao == 1)
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Color="Color.Warning" Size="Size.Small" />
+                }
+                else if (context.Posicao == 2)
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Color="Color.Default" Size="Size.Small" />
+                }
+                else if (context.Posicao == 3)
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Style="color: #cd7f32;" Size="Size.Small" />
+                }
+                else
+                {
+                    <MudText>@context.Posicao</MudText>
+                }
+            </MudTd>
+            <MudTd>@context.NomeMotorista</MudTd>
+            <MudTd>
+                <MudChip T="string" Color="@GetScoreColor(context.ScoreMedio)" Size="Size.Small">
+                    @context.ScoreMedio.ToString("F1")
+                </MudChip>
+            </MudTd>
+            <MudTd>@context.TotalViagens</MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Score", null),
+        new BreadcrumbItem("Ranking", null, disabled: true)
+    ];
+
+    private List<Application.DTOs.Score.RankingMotoristaDto> _ranking = [];
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ranking = await ScoreApi.GetRankingAsync();
+        _loading = false;
+    }
+
+    private static Color GetScoreColor(double score) => score switch
+    {
+        >= 80 => Color.Success,
+        >= 60 => Color.Warning,
+        _ => Color.Error
+    };
+}

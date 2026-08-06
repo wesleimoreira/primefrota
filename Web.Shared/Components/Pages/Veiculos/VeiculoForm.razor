@@ -1,0 +1,216 @@
+@page "/veiculos/novo"
+@page "/veiculos/editar/{Id:guid}"
+@using Web.Shared.Models
+@attribute [Authorize]
+@inject IVeiculoApiService VeiculoService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageHeader Title="@(_isEdit ? "Editar Veículo" : "Novo Veículo")" BreadcrumbItems="_breadcrumbs" />
+
+<MudCard Elevation="0" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+    <MudCardContent>
+        <MudForm @ref="_form">
+            <MudGrid Spacing="3">
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Marca" Label="Marca" Required="true" RequiredError="Marca obrigatória" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Modelo" Label="Modelo" Required="true" RequiredError="Modelo obrigatório" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Placa"
+                                  Label="Placa" HelperText="Formato: ABC1D23 ou ABC1234" Required="true" RequiredError="Placa obrigatória"
+                                  Variant="Variant.Outlined" Disabled="_isEdit" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.AnoFabricacao" Label="Ano de Fabricação" InputType="InputType.Number"
+                                  Required="true" RequiredError="Ano obrigatório" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudSelect @bind-Value="_model.Combustivel" Label="Combustível" Variant="Variant.Outlined">
+                        @foreach (var tipo in Enum.GetValues<TipoCombustivel>())
+                        {
+                            <MudSelectItem Value="tipo">@tipo</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudSelect @bind-Value="_model.CategoriaMinimaCNH" Label="Categoria CNH Mínima" Variant="Variant.Outlined">
+                        @foreach (var cat in Enum.GetValues<CategoriaCNH>())
+                        {
+                            <MudSelectItem Value="cat">@cat</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudTextField Value="@_model.Quilometragem"
+                                  ValueChanged="@((string v) => _model.Quilometragem = FormatarKm(v))"
+                                  Label="Quilometragem do veículo"
+                                  Adornment="Adornment.End" AdornmentText="km"
+                                  Immediate="true" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudDatePicker @bind-Date="_model.VencimentoIPVA" Label="Vencimento IPVA" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudDatePicker @bind-Date="_model.VencimentoLicenciamento" Label="Vencimento Licenciamento" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudDatePicker @bind-Date="_model.VencimentoSeguro" Label="Vencimento Seguro" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" Class="d-flex gap-2">
+                    <MudButton ButtonType="ButtonType.Button" OnClick="HandleSubmit" Variant="Variant.Filled" Color="Color.Primary"
+                               Disabled="_saving" Style="border-radius: 14px; text-transform: none;">
+                        @(_saving ? "Salvando..." : _isEdit ? "Salvar" : "Criar")
+                    </MudButton>
+                    <MudButton Variant="Variant.Text" Href="/veiculos" Style="border-radius: 14px; text-transform: none;">
+                        Cancelar
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+    </MudCardContent>
+</MudCard>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    private MudForm _form = default!;
+    private VeiculoFormModel _model = new();
+    private List<BreadcrumbItem> _breadcrumbs => [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Veículos", "/veiculos"),
+        new BreadcrumbItem(_isEdit ? "Editar Veículo" : "Novo Veículo", null, disabled: true)
+    ];
+
+    private bool _isEdit;
+    private bool _saving;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id.HasValue)
+        {
+            _isEdit = true;
+            var veiculo = await VeiculoService.GetByIdAsync(Id.Value);
+
+            if (veiculo is null)
+            {
+                Snackbar.Add("Veículo não encontrado.", Severity.Error);
+                Navigation.NavigateTo("/veiculos");
+                return;
+            }
+
+            _model = new VeiculoFormModel
+            {
+                Marca = veiculo.Marca,
+                Modelo = veiculo.Modelo,
+                Placa = veiculo.Placa,
+                AnoFabricacao = veiculo.AnoFabricacao,
+                Combustivel = veiculo.Combustivel,
+                CategoriaMinimaCNH = veiculo.CategoriaMinimaCNH,
+                VencimentoIPVA = veiculo.VencimentoIPVA?.Date,
+                VencimentoLicenciamento = veiculo.VencimentoLicenciamento?.Date,
+                VencimentoSeguro = veiculo.VencimentoSeguro?.Date,
+                Quilometragem = veiculo.Quilometragem.ToString()
+            };
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid) return;
+
+        _saving = true;
+        try
+        {
+            // normaliza placa: remove máscara e converte para maiúsculas
+            _model.Placa = NormalizarPlaca(_model.Placa);
+
+            // parse quilometragem: remove separador de milhar brasileiro antes de enviar
+            int km = int.TryParse(_model.Quilometragem?.Replace(".", ""), out var kmVal) ? kmVal : 0;
+
+            ApiResult r;
+            if (_isEdit)
+            {
+                var dto = new UpdateVeiculoDto(
+                    _model.Marca,
+                    _model.Modelo,
+                    _model.AnoFabricacao,
+                    _model.Combustivel,
+                    _model.CategoriaMinimaCNH,
+                    _model.VencimentoIPVA,
+                    _model.VencimentoLicenciamento,
+                    _model.VencimentoSeguro,
+                    km);
+
+                r = await VeiculoService.UpdateAsync(Id!.Value, dto);
+            }
+            else
+            {
+                var dto = new CreateVeiculoDto(
+                    _model.Marca,
+                    _model.Modelo,
+                    _model.AnoFabricacao,
+                    _model.Placa,
+                    _model.Combustivel,
+                    _model.CategoriaMinimaCNH,
+                    _model.VencimentoIPVA,
+                    _model.VencimentoLicenciamento,
+                    _model.VencimentoSeguro,
+                    km);
+
+                r = await VeiculoService.CreateAsync(dto);
+            }
+
+            if (r.Success)
+            {
+                Snackbar.Add(_isEdit ? "Veículo atualizado." : "Veículo criado.", Severity.Success);
+                Navigation.NavigateTo("/veiculos");
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private static readonly System.Globalization.CultureInfo _ptBR = new("pt-BR");
+
+    private static string FormatarKm(string? v)
+    {
+        if (string.IsNullOrEmpty(v)) return "0";
+        string digits = new string(v.Where(char.IsDigit).ToArray());
+        if (string.IsNullOrEmpty(digits)) return "0";
+        return long.TryParse(digits, out long num)
+            ? num.ToString("N0", _ptBR)
+            : digits;
+    }
+
+    private static string NormalizarPlaca(string? v)
+    {
+        if (string.IsNullOrEmpty(v)) return string.Empty;
+        // Remove tudo que não for letra ou dígito, converte para maiúsculas
+        return new string(v.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
+    }
+
+    private class VeiculoFormModel
+    {
+        public string Marca { get; set; } = string.Empty;
+        public string Modelo { get; set; } = string.Empty;
+        public string Placa { get; set; } = string.Empty;
+        public int AnoFabricacao { get; set; } = DateTime.Now.Year;
+        public TipoCombustivel Combustivel { get; set; } = TipoCombustivel.Flex;
+        public CategoriaCNH CategoriaMinimaCNH { get; set; } = CategoriaCNH.B;
+        public string Quilometragem { get; set; } = "0";
+        public DateTime? VencimentoIPVA { get; set; }
+        public DateTime? VencimentoLicenciamento { get; set; }
+        public DateTime? VencimentoSeguro { get; set; }
+    }
+}

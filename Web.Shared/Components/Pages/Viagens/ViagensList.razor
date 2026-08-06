@@ -1,0 +1,290 @@
+﻿@page "/viagens"
+@attribute [Authorize]
+@using Application.DTOs.External
+@using Domain.Enums
+@inject IViagemApiService ViagemService
+@inject IClimaApiService ClimaService
+@inject IGeocodingApiService GeocodingService
+@inject IIntegracaoConfigApiService IntegracaoConfigService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageHeader Title="Viagens" BreadcrumbItems="_breadcrumbs">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="/viagens/nova" Style="border-radius: 14px; text-transform: none;">
+            Nova Viagem
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<MudTable Items="_viagens" Loading="_loading" Hover="true" Striped="true" Dense="true" Breakpoint="Breakpoint.Sm" Filter="new Func<ViagemResponseDto, bool>(FilterFunc)">
+    <ToolBarContent>
+        <MudSpacer />
+        <MudTextField @bind-Value="_searchString" Placeholder="Buscar..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0" Immediate="true" />
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Veículo</MudTh>
+        <MudTh>Motorista</MudTh>
+        <MudTh>Origem</MudTh>
+        <MudTh>Destino</MudTh>
+        <MudTh>Saída</MudTh>
+        <MudTh>Chegada</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh>Distância</MudTh>
+        <MudTh>Ações</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Veículo">@context.VeiculoPlaca</MudTd>
+        <MudTd DataLabel="Motorista">@context.MotoristaNome</MudTd>
+        <MudTd DataLabel="Origem">@context.Origem</MudTd>
+        <MudTd DataLabel="Destino">@context.Destino</MudTd>
+        <MudTd DataLabel="Saída">@context.DataSaida.ToString("dd/MM/yyyy")</MudTd>
+        <MudTd DataLabel="Chegada">@(context.DataChegada?.ToString("dd/MM/yyyy") ?? "-")</MudTd>
+        <MudTd DataLabel="Status">
+            <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Status)">
+                @context.Status
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="Distancia">@(context.DistanciaPercorrida?.ToString("N0") ?? "-") km</MudTd>
+        <MudTd>
+            <MudIconButton Icon="@Icons.Material.Rounded.Map" Size="Size.Small" Color="Color.Info"
+                           title="Ver Rota"
+                           OnClick="@(() => Navigation.NavigateTo($"/rastreamento?viagemId={context.Id}"))" />
+            @if (context.Status == StatusViagem.EmAndamento)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success"
+                               OnClick="@(() => FinalizarViagem(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Warning"
+                               OnClick="@(() => CancelarViagem(context))" />
+            }
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                           OnClick="@(() => ConfirmDelete(context))" />
+            @if (_climaAtivo && context.Status == StatusViagem.EmAndamento)
+            {
+                <MudIconButton Icon="@Icons.Material.Rounded.WbSunny" Size="Size.Small"
+                               Color="@(_climaSelecionadoId == context.Id ? Color.Warning : Color.Default)"
+                               title="Ver clima no destino"
+                               OnClick="@(() => ToggleClimaAsync(context))" />
+            }
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        @if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            <div class="d-flex flex-column align-center pa-8">
+                <MudIcon Icon="@Icons.Material.Rounded.Route" Size="Size.Large" Style="opacity: 0.25;" />
+                <MudText Typo="Typo.body1" Class="mt-2" Style="opacity: 0.5;">Nenhuma viagem registrada ainda</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add"
+                           Href="/viagens/nova" Class="mt-4" Style="border-radius: 14px; text-transform: none;">
+                    Registrar Viagem
+                </MudButton>
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Align="Align.Center" Class="pa-4" Style="opacity: 0.5;">
+                Nenhum resultado para "@_searchString"
+            </MudText>
+        }
+    </NoRecordsContent>
+</MudTable>
+
+@if (_loadingClimaId != null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Warning" Class="mt-4" />
+}
+else if (_climaSelecionado != null)
+{
+    <MudPaper Elevation="1" Class="pa-4 mt-4" Style="border-radius: 16px; background: rgba(251,192,45,0.06);">
+        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-3">
+            <MudText Typo="Typo.subtitle1" Style="font-weight: 700; color: #f57c00;">
+                <MudIcon Icon="@Icons.Material.Rounded.WbSunny" Style="vertical-align: middle; margin-right: 4px;" />
+                Clima no destino — @_climaDestinoNome
+            </MudText>
+            <MudIconButton Icon="@Icons.Material.Rounded.Close" Size="Size.Small"
+                           OnClick="@(() => { _climaSelecionado = null; _climaSelecionadoId = null; })" />
+        </MudStack>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+            <MudText Typo="Typo.h4" Style="font-weight: 800; color: #f57c00; line-height: 1;">
+                @_climaSelecionado.TemperaturaAtual.ToString("F0")°C
+            </MudText>
+            <div>
+                <MudText Typo="Typo.body1" Style="font-weight: 600;">@_climaSelecionado.Descricao</MudText>
+                <MudText Typo="Typo.body2" Style="color: #9e9e9e;">Vento: @_climaSelecionado.VelocidadeVento.ToString("F0") km/h</MudText>
+            </div>
+        </MudStack>
+        @if (_climaSelecionado.ProximosDias.Count > 0)
+        {
+            <MudDivider Class="my-2" />
+            <MudGrid Spacing="2">
+                @foreach (var dia in _climaSelecionado.ProximosDias)
+                {
+                    <MudItem xs="6" sm="4" md="2">
+                        <MudPaper Elevation="0" Class="pa-2 text-center" Style="border-radius: 10px; border: 1px solid var(--mud-palette-divider);">
+                            <MudText Typo="Typo.caption" Style="font-weight: 700; color: #5f6368;">
+                                @dia.Data.ToString("ddd", new System.Globalization.CultureInfo("pt-BR"))
+                            </MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">
+                                @dia.TemperaturaMin.ToString("F0")° — @dia.TemperaturaMax.ToString("F0")°
+                            </MudText>
+                            <MudText Typo="Typo.caption" Style="color: #9e9e9e;">@dia.Descricao</MudText>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    </MudPaper>
+}
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Viagens", null, disabled: true)
+    ];
+
+    private List<ViagemResponseDto> _viagens = [];
+    private bool _loading = true;
+    private string _searchString = string.Empty;
+
+    private bool _climaAtivo;
+    private Guid? _climaSelecionadoId;
+    private PrevisaoClimaDto? _climaSelecionado;
+    private string _climaDestinoNome = "";
+    private Guid? _loadingClimaId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var loadTask = LoadData();
+        var climaConfigTask = IntegracaoConfigService.GetByTipoAsync(TipoIntegracao.Clima);
+        await Task.WhenAll(loadTask, climaConfigTask);
+        _climaAtivo = climaConfigTask.Result?.Ativo ?? false;
+    }
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        try
+        {
+            _viagens = await ViagemService.GetAllAsync();
+        }
+        catch
+        {
+            Snackbar.Add("Erro ao carregar viagens.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private bool FilterFunc(ViagemResponseDto v) =>
+        string.IsNullOrWhiteSpace(_searchString)
+        || v.VeiculoPlaca.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+        || v.MotoristaNome.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+        || v.Origem.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+        || v.Destino.Contains(_searchString, StringComparison.OrdinalIgnoreCase);
+
+    private async Task FinalizarViagem(ViagemResponseDto viagem)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Finalizar Viagem",
+            $"Deseja finalizar a viagem {viagem.Origem} -> {viagem.Destino}?",
+            yesText: "Finalizar", cancelText: "Cancelar");
+
+        if (result == true)
+        {
+            var dto = new FinalizarViagemDto(DateTime.Now, viagem.KmSaida + 100);
+            var r = await ViagemService.FinalizarAsync(viagem.Id, dto);
+            if (r.Success)
+            {
+                Snackbar.Add("Viagem finalizada.", Severity.Success);
+                await LoadData();
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+    }
+
+    private async Task CancelarViagem(ViagemResponseDto viagem)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Cancelar Viagem",
+            $"Deseja cancelar a viagem {viagem.Origem} -> {viagem.Destino}?",
+            yesText: "Cancelar Viagem", cancelText: "Voltar");
+
+        if (result == true)
+        {
+            var r = await ViagemService.CancelarAsync(viagem.Id);
+            if (r.Success)
+            {
+                Snackbar.Add("Viagem cancelada.", Severity.Success);
+                await LoadData();
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+    }
+
+    private async Task ConfirmDelete(ViagemResponseDto viagem)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Confirmar Exclusão",
+            $"Deseja excluir a viagem {viagem.Origem} -> {viagem.Destino}?",
+            yesText: "Excluir", cancelText: "Cancelar");
+
+        if (result == true)
+        {
+            var r = await ViagemService.DeleteAsync(viagem.Id);
+            if (r.Success)
+            {
+                Snackbar.Add("Viagem excluída.", Severity.Success);
+                await LoadData();
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+    }
+
+    private async Task ToggleClimaAsync(ViagemResponseDto viagem) {
+        if (_climaSelecionadoId == viagem.Id) {
+            _climaSelecionado = null;
+            _climaSelecionadoId = null;
+            return;
+        }
+        _loadingClimaId = viagem.Id;
+        _climaSelecionado = null;
+        _climaSelecionadoId = null;
+        StateHasChanged();
+        try {
+            var geoResults = await GeocodingService.GeocodeAsync(viagem.Destino);
+            if (geoResults.Count > 0) {
+                var clima = await ClimaService.GetPrevisaoAsync(geoResults[0].Latitude, geoResults[0].Longitude);
+                if (clima != null) {
+                    _climaSelecionado = clima;
+                    _climaSelecionadoId = viagem.Id;
+                    _climaDestinoNome = viagem.Destino;
+                } else {
+                    Snackbar.Add("Não foi possível obter o clima para este destino.", Severity.Warning);
+                }
+            } else {
+                Snackbar.Add("Não foi possível localizar o endereço de destino.", Severity.Warning);
+            }
+        } catch {
+            Snackbar.Add("Erro ao carregar clima.", Severity.Error);
+        } finally {
+            _loadingClimaId = null;
+        }
+    }
+
+    private static Color GetStatusColor(StatusViagem status) => status switch
+    {
+        StatusViagem.EmAndamento => Color.Info,
+        StatusViagem.Finalizada => Color.Success,
+        StatusViagem.Cancelada => Color.Error,
+        _ => Color.Default
+    };
+}

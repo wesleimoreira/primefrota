@@ -1,0 +1,128 @@
+@page "/multas/nova"
+@attribute [Authorize]
+@inject IMultaApiService MultaService
+@inject IVeiculoApiService VeículoService
+@inject IMotoristaApiService MotoristaService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageHeader Title="Nova Multa" BreadcrumbItems="_breadcrumbs" />
+
+<MudCard Elevation="0" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+    <MudCardContent>
+        <MudForm @ref="_form">
+            <MudGrid Spacing="3">
+                <MudItem xs="12" sm="6">
+                    <MudSelect T="Guid?" @bind-Value="_model.VeiculoId" Label="Veículo" Variant="Variant.Outlined" Required="true" RequiredError="Selecione um veículo">
+                        @foreach (var v in _veiculos)
+                        {
+                            <MudSelectItem T="Guid?" Value="@((Guid?)v.Id)">@v.Placa - @v.Marca @v.Modelo</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudSelect T="Guid?" @bind-Value="_model.MotoristaId" Label="Motorista" Variant="Variant.Outlined" Required="true" RequiredError="Selecione um motorista">
+                        @foreach (var v in _motoristas)
+                        {
+                            <MudSelectItem T="Guid?" Value="@((Guid?)v.Id)">@v.Nome - @v.CNH</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="_model.DataOcorrencia" Label="Data da Ocorrência" Required="true" RequiredError="Data obrigatória" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Local" Label="Local" Required="true" RequiredError="Local é obrigatório" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_model.Descricao" Label="Descrição" Required="true" RequiredError="Descrição é obrigatória" Variant="Variant.Outlined" Lines="2" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Valor" Label="Valor (R$)" InputType="InputType.Number" Required="true" RequiredError="Valor é obrigatório" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.Pontos" Label="Pontos" InputType="InputType.Number" Required="true" RequiredError="Pontos é obrigatório" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" Class="d-flex gap-2">
+                    <MudButton ButtonType="ButtonType.Button" OnClick="HandleSubmit" Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving" Style="border-radius: 14px; text-transform: none;">
+                        @(_saving ? "Registrando..." : "Registrar")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Href="/multas" Style="border-radius: 14px; text-transform: none;">Cancelar</MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+    </MudCardContent>
+</MudCard>
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Multas", "/multas"),
+        new BreadcrumbItem("Nova Multa", null, disabled: true)
+    ];
+
+    private MudForm _form = default!;
+    private MultaFormModel _model = new();
+    private List<VeiculoResponseDto> _veiculos = [];
+    private List<MotoristaResponseDto> _motoristas = [];
+    private bool _saving = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _veiculos = await VeículoService.GetAllAsync();
+            _motoristas = await MotoristaService.GetAllAsync();
+        }
+        catch
+        {
+            Snackbar.Add("Erro ao carregar dados.", Severity.Error);
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid) return;
+        
+
+        _saving = true;
+        try
+        {
+            var dto = new CreateMultaDto(
+                _model.VeiculoId!.Value,
+                _model.MotoristaId!.Value,
+                _model.DataOcorrencia!.Value,
+                _model.Descricao,
+                _model.Local,
+                _model.Valor,
+                _model.Pontos);
+
+            var r = await MultaService.CreateAsync(dto);
+            if (r.Success)
+            {
+                Snackbar.Add("Multa registrada.", Severity.Success);
+                Navigation.NavigateTo("/multas");
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+        finally
+        {
+           _saving = false;
+        }
+    }
+
+    private class MultaFormModel
+    {
+        public Guid? VeiculoId { get; set; }
+        public Guid? MotoristaId { get; set; }
+        public DateTime? DataOcorrencia { get; set; } = DateTime.Today;
+        public string Descricao { get; set; } = string.Empty;
+        public string Local { get; set; } = string.Empty;
+        public decimal Valor { get; set; }
+        public int Pontos { get; set; }
+    }
+}

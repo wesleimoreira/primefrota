@@ -1,0 +1,111 @@
+@page "/pagamento-pix"
+@layout MinimalLayout
+@inject IEmpresaApiService EmpresaService
+@inject ISnackbar Snackbar
+@using Application.DTOs.Admin
+@using Web.Shared.Services.Api
+
+<div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1a73e8 0%, #4a9af5 50%, #8ab4f8 100%); padding: 16px;">
+    <MudPaper Elevation="0" Class="pa-8" Style="border-radius: 28px; max-width: 480px; width: 100%; background: rgba(255,255,255,0.97);">
+
+        <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="mb-5">
+            <MudImage Src="_content/Web.Shared/icon-primefrota.png" Alt="" Height="56" />
+            <MudText Typo="Typo.h6" Align="Align.Center" Style="font-weight: 800; color: #202124;">
+                Ative seu plano
+            </MudText>
+            <MudText Typo="Typo.body2" Align="Align.Center" Style="color: #5f6368;">
+                Conta criada com sucesso! Realize o pagamento para liberar o acesso.
+            </MudText>
+        </MudStack>
+
+        @if (_loading)
+        {
+            <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="py-4">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                <MudText Typo="Typo.body2" Style="color: #5f6368;">Gerando QR Code...</MudText>
+            </MudStack>
+        }
+        else if (_erro)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-4">
+                Não foi possível gerar o QR Code. Faça login e gere pela página de perfil.
+            </MudAlert>
+        }
+        else if (_pix is not null)
+        {
+            <MudStack AlignItems="AlignItems.Center" Spacing="3">
+                <MudStack Row="true" AlignItems="AlignItems.Baseline" Spacing="1">
+                    <MudText Typo="Typo.h4" Style="font-weight: 800; color: #1a73e8;">
+                        R$ @_valor.ToString("F2")
+                    </MudText>
+                    <MudText Typo="Typo.body2" Style="color: #5f6368;">· plano @_plano</MudText>
+                </MudStack>
+
+                <img src="data:image/png;base64,@_pix.QrCodeBase64"
+                     style="width: 210px; height: 210px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.08);"
+                     alt="QR Code PIX" />
+
+                <MudTextField Value="@_pix.Payload" Label="Pix Copia e Cola"
+                              Variant="Variant.Outlined" ReadOnly="true" FullWidth="true"
+                              Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Rounded.ContentCopy"
+                              OnAdornmentClick="CopiarAsync" />
+
+                <MudAlert Severity="Severity.Success" Dense="true" Class="w-100">
+                    Após o pagamento, seu acesso será liberado em até 24h.
+                </MudAlert>
+            </MudStack>
+        }
+
+        <MudDivider Class="my-4" />
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                   Href="/login" Style="text-transform: none; border-radius: 14px;">
+            Ir para o login
+        </MudButton>
+    </MudPaper>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "plano")]
+    public string? Plano { get; set; }
+
+    [SupplyParameterFromQuery(Name = "cnpj")]
+    public string? Cnpj { get; set; }
+
+    private static readonly Dictionary<string, decimal> _precos = new(StringComparer.OrdinalIgnoreCase) {
+        { "Essencial",    79m  },
+        { "Profissional", 149m },
+        { "Empresarial",  279m },
+    };
+
+    private PixResponseDto? _pix;
+    private bool _loading = true;
+    private bool _erro;
+    private string _plano = string.Empty;
+    private decimal _valor;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (string.IsNullOrEmpty(Plano) || !_precos.TryGetValue(Plano, out decimal preco))
+        {
+            _erro = true;
+            _loading = false;
+            return;
+        }
+
+        _plano = Plano;
+        _valor = preco;
+
+        string cnpj = new string((Cnpj ?? string.Empty).Where(char.IsDigit).ToArray());
+        string descricao = $"Cad {_plano} {cnpj}"; // máx 31 chars
+
+        _pix = await EmpresaService.GerarPixPublicoAsync(_valor, descricao);
+        _erro = _pix is null;
+        _loading = false;
+    }
+
+    private Task CopiarAsync()
+    {
+        Snackbar.Add("Payload copiado!", Severity.Info);
+        return Task.CompletedTask;
+    }
+}

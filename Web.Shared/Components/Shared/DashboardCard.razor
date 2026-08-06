@@ -1,0 +1,31 @@
+<MudPaper Class="pa-4" Elevation="0" Style="@CardStyle" @onclick="HandleClick">
+    <MudAvatar Style="background: rgba(26,115,232,0.12); width: 40px; height: 40px; flex-shrink: 0;">
+        <MudIcon Icon="@Icon" Size="Size.Small" Color="Color.Primary" />
+    </MudAvatar>
+    <MudStack Spacing="0" Class="mt-3">
+        <MudText Style="font-size: 1.75rem; font-weight: 800; line-height: 1;">
+            @Value
+        </MudText>
+        <MudText Typo="Typo.caption" Style="opacity: 0.6; margin-top: 4px;">
+            @Label
+        </MudText>
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter] public string Icon { get; set; } = "";
+    [Parameter] public int Value { get; set; }
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private string CardStyle =>
+        $"border-radius: 20px; background: rgba(26,115,232,0.06); border: 1px solid rgba(26,115,232,0.12); " +
+        $"cursor: {(OnClick.HasDelegate ? "pointer" : "default")}; " +
+        "transition: transform 0.2s ease, box-shadow 0.2s ease; min-height: 130px; display: flex; flex-direction: column; justify-content: space-between;";
+
+    private async Task HandleClick()
+    {
+        if (OnClick.HasDelegate)
+            await OnClick.InvokeAsync();
+    }
+}

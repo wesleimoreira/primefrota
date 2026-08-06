@@ -1,0 +1,196 @@
+﻿@page "/usuarios"
+@attribute [Authorize(Roles = "Admin,Administrativo")]
+@inject IUsuarioApiService UsuarioService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageHeader Title="Usuários" BreadcrumbItems="_breadcrumbs">
+    <Actions>
+        <AuthorizeView Roles="Admin">
+            <Authorized>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                           Href="/usuarios/novo" Style="border-radius: 14px; text-transform: none;">
+                    Novo Usuário
+                </MudButton>
+            </Authorized>
+        </AuthorizeView>
+    </Actions>
+</PageHeader>
+
+<MudTable Items="_usuarios" Loading="_loading" Hover="true" Striped="true" Dense="true" Breakpoint="Breakpoint.Sm"
+          Filter="new Func<UsuarioResponseDto, bool>(FilterFunc)">
+    <ToolBarContent>
+        <MudSpacer />
+        <MudTextField @bind-Value="_searchString" Placeholder="Buscar..." Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium"
+                      Class="mt-0" Immediate="true" />
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Nome</MudTh>
+        <MudTh>E-mail</MudTh>
+        <MudTh>Telefone</MudTh>
+        <MudTh>Perfil</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh>Ações</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Nome">@context.Nome</MudTd>
+        <MudTd DataLabel="E-mail">@context.Email</MudTd>
+        <MudTd DataLabel="Telefone">@(context.Telefone ?? "-")</MudTd>
+        <MudTd DataLabel="Perfil">
+            <MudChip T="string" Size="Size.Small" Color="@CorPerfil(context.Perfil)">
+                @context.Perfil
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="Status">
+            <MudChip T="string" Size="Size.Small" Color="@(context.Ativo ? Color.Success : Color.Error)">
+                @(context.Ativo ? "Ativo" : "Inativo")
+            </MudChip>
+        </MudTd>
+        <MudTd>
+            <AuthorizeView Roles="Admin" Context="authState">
+                <Authorized>
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
+                                   OnClick="@(() => Navigation.NavigateTo($"/usuarios/editar/{context.Id}"))" />
+                    @if (context.Ativo)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.PersonOff" Size="Size.Small"
+                                       Color="Color.Warning" title="Desativar"
+                                       OnClick="@(() => ConfirmDesativar(context))" />
+                    }
+                    else
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.PersonAdd" Size="Size.Small"
+                                       Color="Color.Success" title="Ativar"
+                                       OnClick="@(() => AtivarUsuario(context))" />
+                    }
+                    @if (context.Perfil != PerfilUsuario.Admin)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
+                                       Color="Color.Error" OnClick="@(() => ConfirmDelete(context))" />
+                    }
+                </Authorized>
+            </AuthorizeView>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        @if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            <div class="d-flex flex-column align-center pa-8">
+                <MudIcon Icon="@Icons.Material.Rounded.ManageAccounts" Size="Size.Large" Style="opacity: 0.25;" />
+                <MudText Typo="Typo.body1" Class="mt-2" Style="opacity: 0.5;">Nenhum usuário cadastrado ainda</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add"
+                           Href="/usuarios/novo" Class="mt-4" Style="border-radius: 14px; text-transform: none;">
+                    Adicionar Usuário
+                </MudButton>
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Align="Align.Center" Class="pa-4" Style="opacity: 0.5;">
+                Nenhum resultado para "@_searchString"
+            </MudText>
+        }
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Usuários", null, disabled: true)
+    ];
+
+    private List<UsuarioResponseDto> _usuarios = [];
+    private bool _loading = true;
+    private string _searchString = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        try
+        {
+            _usuarios = await UsuarioService.GetAllAsync();
+        }
+        catch
+        {
+            Snackbar.Add("Erro ao carregar usuários.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private bool FilterFunc(UsuarioResponseDto u) =>
+        string.IsNullOrWhiteSpace(_searchString)
+        || u.Nome.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+        || u.Email.Contains(_searchString, StringComparison.OrdinalIgnoreCase);
+
+    private static Color CorPerfil(PerfilUsuario perfil) => perfil switch
+    {
+        PerfilUsuario.Admin => Color.Error,
+        PerfilUsuario.Administrativo => Color.Info,
+        _ => Color.Tertiary
+    };
+
+    private async Task ConfirmDesativar(UsuarioResponseDto usuario)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Confirmar Desativação",
+            $"Deseja desativar o usuário {usuario.Nome}?", yesText: "Desativar", cancelText: "Cancelar");
+
+        if (result == true)
+        {
+            var r = await UsuarioService.DesativarAsync(usuario.Id);
+            if (r.Success)
+            {
+                Snackbar.Add("Usuário desativado.", Severity.Success);
+                await LoadData();
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+    }
+
+    private async Task AtivarUsuario(UsuarioResponseDto usuario)
+    {
+        var r = await UsuarioService.AtivarAsync(usuario.Id);
+        if (r.Success)
+        {
+            Snackbar.Add("Usuário ativado.", Severity.Success);
+            await LoadData();
+        }
+        else
+        {
+            Snackbar.Add(r.Error!, Severity.Error);
+        }
+    }
+
+    private async Task ConfirmDelete(UsuarioResponseDto usuario)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Confirmar Exclusão",
+            $"Deseja excluir permanentemente o usuário {usuario.Nome}? Esta ação não pode ser desfeita.",
+            yesText: "Excluir", cancelText: "Cancelar");
+
+        if (result == true)
+        {
+            var r = await UsuarioService.DeleteAsync(usuario.Id);
+            if (r.Success)
+            {
+                Snackbar.Add("Usuário excluído.", Severity.Success);
+                await LoadData();
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+    }
+}

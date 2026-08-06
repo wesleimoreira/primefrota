@@ -1,0 +1,129 @@
+﻿@page "/motoristas"
+@attribute [Authorize]
+@inject IMotoristaApiService MotoristaService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageHeader Title="Motoristas" BreadcrumbItems="_breadcrumbs">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   Href="/motoristas/novo" Style="border-radius: 14px; text-transform: none;">
+            Novo Motorista
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<MudTable Items="_motoristas" Loading="_loading" Hover="true" Striped="true" Dense="true" Breakpoint="Breakpoint.Sm" Filter="new Func<MotoristaResponseDto, bool>(FilterFunc)">
+    <ToolBarContent>
+        <MudSpacer />
+        <MudTextField @bind-Value="_searchString" Placeholder="Buscar..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0" Immediate="true" />
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Nome</MudTh>
+        <MudTh>CNH</MudTh>
+        <MudTh>Categoria</MudTh>
+        <MudTh>Telefone</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh>Validade CNH</MudTh>
+        @* <MudTh>Pontos</MudTh> *@
+        <MudTh>Ações</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Nome">@context.Nome</MudTd>
+        <MudTd DataLabel="CNH">@context.CNH</MudTd>
+        <MudTd DataLabel="Categoria">@context.CategoriaCNH</MudTd>
+        <MudTd DataLabel="Telefone">@context.Telefone</MudTd>
+        <MudTd DataLabel="Status">
+            <MudChip T="string" Size="Size.Small" Color="@(context.Status == StatusMotorista.Ativo ? Color.Success : Color.Error)">
+                @context.Status
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="Validade CNH">
+            <MudText Color="@(context.CNHValida ? Color.Default : Color.Error)">
+                @context.ValidadeCNH.ToString("dd/MM/yyyy")
+            </MudText>
+        </MudTd>
+        @* <MudTd DataLabel="Pontos">@context.PontosAcumulados</MudTd> *@
+        <MudTd>
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => Navigation.NavigateTo($"/motoristas/editar/{context.Id}"))" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => ConfirmDelete(context))" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        @if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            <div class="d-flex flex-column align-center pa-8">
+                <MudIcon Icon="@Icons.Material.Rounded.People" Size="Size.Large" Style="opacity: 0.25;" />
+                <MudText Typo="Typo.body1" Class="mt-2" Style="opacity: 0.5;">Nenhum motorista cadastrado ainda</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add" Href="/motoristas/novo" Class="mt-4" Style="border-radius: 14px; text-transform: none;">
+                    Adicionar Motorista
+                </MudButton>
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Align="Align.Center" Class="pa-4" Style="opacity: 0.5;">
+                Nenhum resultado para "@_searchString"
+            </MudText>
+        }
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Motoristas", null, disabled: true)
+    ];
+
+    private List<MotoristaResponseDto> _motoristas = [];
+    private bool _loading = true;
+    private string _searchString = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        try
+        {
+            _motoristas = await MotoristaService.GetAllAsync();
+        }
+        catch
+        {
+            Snackbar.Add("Erro ao carregar motoristas.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private bool FilterFunc(MotoristaResponseDto m) =>
+        string.IsNullOrWhiteSpace(_searchString)
+        || m.Nome.Contains(_searchString, StringComparison.OrdinalIgnoreCase)
+        || m.CNH.Contains(_searchString, StringComparison.OrdinalIgnoreCase);
+
+    private async Task ConfirmDelete(MotoristaResponseDto motorista)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Confirmar Exclusão",
+            $"Deseja excluir o motorista {motorista.Nome}?", yesText: "Excluir", cancelText: "Cancelar");
+
+        if (result == true)
+        {
+            var r = await MotoristaService.DeleteAsync(motorista.Id);
+            if (r.Success)
+            {
+                Snackbar.Add("Motorista excluído.", Severity.Success);
+                await LoadData();
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+    }
+}

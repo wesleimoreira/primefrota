@@ -1,0 +1,92 @@
+﻿@using Web.Shared.Services.Api
+@using Web.Shared.Services.Realtime
+@using Application.DTOs.GPS
+@inject IRastreamentoApiService RastreamentoApi
+@inject ISignalRService SignalR
+@inject IJSRuntime JS
+@implements IDisposable
+
+<div id="@_mapId" style="@MapStyle"></div>
+
+@code {
+    [Parameter] public string MapStyle { get; set; } = "height: 400px; width: 100%; border-radius: 16px;";
+    [Parameter] public Guid? ViagemId { get; set; }
+    [Parameter] public bool MostrarTodosVeiculos { get; set; } = true;
+
+    private readonly string _mapId = $"map-{Guid.NewGuid():N}";
+    private bool _initialized;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await JS.InvokeVoidAsync("mapInterop.initMap", _mapId, -15.78, -47.93, 4);
+        _initialized = true;
+
+        if (ViagemId.HasValue)
+        {
+            await LoadRotaAsync();
+        }
+        else if (MostrarTodosVeiculos)
+        {
+            await LoadPosicoesAsync();
+            SignalR.OnPosicaoAtualizada += OnPosicaoAtualizada;
+        }
+    }
+
+    private async Task LoadPosicoesAsync()
+    {
+        try
+        {
+            var posicoes = await RastreamentoApi.GetPosicoesTodosVeiculosAsync();
+            foreach (var p in posicoes)
+            {
+                await JS.InvokeVoidAsync("mapInterop.addVehicleMarker",
+                    _mapId, p.VeiculoId.ToString(), p.Latitude, p.Longitude, p.Placa, "#1a73e8");
+            }
+            if (posicoes.Count > 0)
+                await JS.InvokeVoidAsync("mapInterop.fitBounds", _mapId);
+        }
+        catch { /* Offline or no data */ }
+    }
+
+    private async Task LoadRotaAsync()
+    {
+        if (!ViagemId.HasValue) return;
+        try
+        {
+            var rota = await RastreamentoApi.GetRotaViagemAsync(ViagemId.Value);
+            if (rota?.Pontos.Count > 0)
+            {
+                await JS.InvokeVoidAsync("mapInterop.showRoute", _mapId, rota.Pontos, "#1a73e8");
+            }
+        }
+        catch { /* Offline or no data */ }
+    }
+
+    private async void OnPosicaoAtualizada(PosicaoVeiculoDto posicao)
+    {
+        if (!_initialized) return;
+        try
+        {
+            var updated = await JS.InvokeAsync<bool>("mapInterop.updateVehicleMarker",
+                _mapId, posicao.VeiculoId.ToString(), posicao.Latitude, posicao.Longitude);
+
+            if (!updated)
+            {
+                await JS.InvokeVoidAsync("mapInterop.addVehicleMarker",
+                    _mapId, posicao.VeiculoId.ToString(), posicao.Latitude, posicao.Longitude,
+                    posicao.Placa, "#1a73e8");
+            }
+
+            await InvokeAsync(StateHasChanged);
+        }
+        catch { }
+    }
+
+    public void Dispose()
+    {
+        SignalR.OnPosicaoAtualizada -= OnPosicaoAtualizada;
+        _ = JS.InvokeVoidAsync("mapInterop.destroyMap", _mapId);
+    }
+}

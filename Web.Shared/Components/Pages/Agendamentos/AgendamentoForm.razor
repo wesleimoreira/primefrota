@@ -1,0 +1,193 @@
+@page "/agendamentos/novo"
+@page "/agendamentos/editar/{Id:guid}"
+@page "/agendamentos/{Id:guid}/execucao"
+@using Web.Shared.Models
+@attribute [Authorize]
+@inject IAgendamentoApiService AgendamentoService
+@inject IVeiculoApiService VeículoService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageHeader Title="@(_isExecucao ? "Registrar Execução" : _isEdit ? "Editar Agendamento" : "Novo Agendamento")" BreadcrumbItems="_breadcrumbs" />
+
+<MudCard Elevation="0" Style="border: 1px solid var(--mud-palette-lines-default); border-radius: 20px;">
+    <MudCardContent>
+        @if (_isExecucao)
+        {
+            <MudForm @ref="_formExecucao">
+                <MudGrid Spacing="3">
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_execucaoModel.Km" Label="Quilometragem Atual" InputType="InputType.Number" Required="true" RequiredError="Km é obrigatório" Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudDatePicker @bind-Date="_execucaoModel.Data" Label="Data da Execução" Required="true" RequiredError="Data é obrigatória" Variant="Variant.Outlined" DateFormat="dd/MM/yyyy" />
+                    </MudItem>
+                    <MudItem xs="12" Class="d-flex gap-2">
+                        <MudButton ButtonType="ButtonType.Button" OnClick="HandleExecucao" Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving" Style="border-radius: 14px; text-transform: none;">
+                            @(_saving ? "Registrando..." : "Registrar Execução")
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined" Href="/agendamentos" Style="border-radius: 14px; text-transform: none;">Cancelar</MudButton>
+                    </MudItem>
+                </MudGrid>
+            </MudForm>
+        }
+        else
+        {
+            <MudForm @ref="_formMain">
+                <MudGrid Spacing="3">
+                    @if (!_isEdit)
+                    {
+                        <MudItem xs="12" sm="6">
+                            <MudSelect T="Guid?" @bind-Value="_model.VeiculoId" Label="Veículo" Variant="Variant.Outlined" Required="true" RequiredError="Selecione um veículo">
+                                @foreach (var v in _veiculos)
+                                {
+                                    <MudSelectItem T="Guid?" Value="@((Guid?)v.Id)">@v.Placa - @v.Marca @v.Modelo</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudSelect @bind-Value="_model.TipoManutencao" Label="Tipo" Required="true" RequiredError="Tipo é obrigatório" Variant="Variant.Outlined" T="TipoManutencao">
+                                @foreach (var tipo in Enum.GetValues<TipoManutencao>())
+                                {
+                                    <MudSelectItem Value="tipo">@tipo</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                    }
+                    <MudItem xs="12">
+                        <MudTextField @bind-Value="_model.Descricao" Label="Descrição" Required="true" RequiredError="Descrição é obrigatória" Variant="Variant.Outlined" Lines="2" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_model.IntervaloKm" Label="Intervalo (Km)" InputType="InputType.Number" Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_model.IntervaloDias" Label="Intervalo (Dias)" InputType="InputType.Number" Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" Class="d-flex gap-2">
+                        <MudButton ButtonType="ButtonType.Button" OnClick="HandleSubmit" Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving" Style="border-radius: 14px; text-transform: none;">
+                            @(_saving ? "Salvando..." : _isEdit ? "Salvar" : "Cadastrar")
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined" Href="/agendamentos" Style="border-radius: 14px; text-transform: none;">Cancelar</MudButton>
+                    </MudItem>
+                </MudGrid>
+            </MudForm>
+        }
+    </MudCardContent>
+</MudCard>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    private MudForm _formMain = default!;
+    private MudForm _formExecucao = default!;
+    private List<BreadcrumbItem> _breadcrumbs => [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Manutenções", "/manutencoes"),
+        new BreadcrumbItem(_isExecucao ? "Registrar Execução" : _isEdit ? "Editar Agendamento" : "Novo Agendamento", null, disabled: true)
+    ];
+
+    private bool _isEdit;
+    private bool _saving;
+    private bool _isExecucao;
+    private FormModel _model = new();
+    private ExecucaoModel _execucaoModel = new();
+    private List<VeiculoResponseDto> _veiculos = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isExecucao = Navigation.Uri.Contains("/execucao");
+        _isEdit = Id.HasValue && !_isExecucao;
+
+        if (!_isExecucao && !_isEdit)
+        {
+            try
+            {
+                _veiculos = await VeículoService.GetAllAsync();
+            }
+            catch
+            {
+                Snackbar.Add("Erro ao carregar veículos", Severity.Error);
+            }
+        }
+
+        if (_isEdit && Id.HasValue)
+        {
+            var item = await AgendamentoService.GetByIdAsync(Id.Value);
+            if (item != null)
+            {
+                _model.Descricao = item.Descricao;
+                _model.IntervaloKm = item.IntervaloKm;
+                _model.IntervaloDias = item.IntervaloDias;
+            }
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        await _formMain.ValidateAsync();
+        if (!_formMain.IsValid) return;
+        
+
+        _saving = true;
+        try
+        {
+            ApiResult r;
+
+            if (_isEdit)
+            {
+                var dto = new UpdateAgendamentoDto(_model.Descricao, _model.IntervaloKm, _model.IntervaloDias);
+                r = await AgendamentoService.UpdateAsync(Id!.Value, dto);
+            }
+            else
+            {
+                var dto = new CreateAgendamentoDto(_model.VeiculoId!.Value, _model.Descricao, _model.TipoManutencao,
+                    _model.IntervaloKm, _model.IntervaloDias);
+                r = await AgendamentoService.CreateAsync(dto);
+            }
+
+            if (r.Success)
+            {
+                Snackbar.Add(_isEdit ? "Agendamento atualizado" : "Agendamento criado", Severity.Success);
+                Navigation.NavigateTo("/agendamentos");
+            }
+            else Snackbar.Add(r.Error!, Severity.Error);
+        }
+        finally { _saving = false; }
+    }
+
+    private async Task HandleExecucao()
+    {
+        await _formExecucao.ValidateAsync();
+        if (!_formExecucao.IsValid) return;
+        
+
+        _saving = true;
+        try
+        {
+            var dto = new RegistrarExecucaoDto(_execucaoModel.Km, _execucaoModel.Data!.Value);
+            var r = await AgendamentoService.RegistrarExecucaoAsync(Id!.Value, dto);
+            if (r.Success)
+            {
+                Snackbar.Add("Execução registrada", Severity.Success);
+                Navigation.NavigateTo("/agendamentos");
+            }
+            else Snackbar.Add(r.Error!, Severity.Error);
+        }
+        finally { _saving = false; }
+    }
+
+    private class FormModel
+    {
+        public Guid? VeiculoId { get; set; }
+        public string Descricao { get; set; } = string.Empty;
+        public TipoManutencao TipoManutencao { get; set; } = TipoManutencao.Preventiva;
+        public int? IntervaloKm { get; set; }
+        public int? IntervaloDias { get; set; }
+    }
+
+    private class ExecucaoModel
+    {
+        public int Km { get; set; }
+        public DateTime? Data { get; set; } = DateTime.Today;
+    }
+}

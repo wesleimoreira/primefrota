@@ -1,0 +1,664 @@
+﻿@page "/empresa/perfil"
+@attribute [Authorize(Roles = "Admin")]
+@inject IEmpresaApiService EmpresaService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@using Application.DTOs.Admin
+@using Application.DTOs.Empresas
+@using Application.DTOs.Pagamentos
+@using Domain.Enums
+@using Microsoft.AspNetCore.Authorization
+@using Web.Shared.Services.Api
+
+<PageHeader Title="Dados da Empresa" BreadcrumbItems="_breadcrumbs" />
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+}
+else if (_empresa is null)
+{
+    <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="py-8">
+        <MudIcon Icon="@Icons.Material.Rounded.ErrorOutline" Color="Color.Error" Size="Size.Large" />
+        <MudText Typo="Typo.body1" Style="color: #5f6368;">Não foi possível carregar as informações da empresa.</MudText>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Refresh"
+                   OnClick="CarregarAsync" Style="text-transform: none; border-radius: 10px;">
+            Tentar novamente
+        </MudButton>
+    </MudStack>
+}
+else
+{
+    <MudGrid Spacing="3">
+        @* Info somente leitura *@
+        <MudItem xs="12" md="4">
+            <MudPaper Class="pa-4" Elevation="0" Style="border-radius: 16px; border: 1px solid rgba(0,0,0,0.06);">
+                <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="mb-4">
+                    @if (!string.IsNullOrWhiteSpace(_empresa.LogoUrl))
+                    {
+                        <MudAvatar Style="width: 80px; height: 80px;">
+                            <MudImage Src="@_empresa.LogoUrl" Alt="Logo" />
+                        </MudAvatar>
+                    }
+                    else
+                    {
+                        <MudAvatar Style="@($"width: 80px; height: 80px; background: {_empresa.CorPrimaria};")">
+                            <MudIcon Icon="@Icons.Material.Rounded.Business" Size="Size.Large" Style="color: white;" />
+                        </MudAvatar>
+                    }
+                    <MudText Typo="Typo.h6" Align="Align.Center" Style="font-weight: 700;">@_empresa.NomeFantasia</MudText>
+                    <MudText Typo="Typo.body2" Align="Align.Center" Style="color: #5f6368;">@_empresa.Nome</MudText>
+                </MudStack>
+
+                <MudDivider Class="mb-3" />
+
+                <MudStack Spacing="2">
+                    <MudStack Row="true" Justify="Justify.SpaceBetween">
+                        <MudText Typo="Typo.body2" Style="color: #5f6368;">CNPJ</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 600;">@_empresa.CNPJ</MudText>
+                    </MudStack>
+                    <MudStack Row="true" Justify="Justify.SpaceBetween">
+                        <MudText Typo="Typo.body2" Style="color: #5f6368;">E-mail</MudText>
+                        <MudText Typo="Typo.body2" Style="font-weight: 600;">@_empresa.Email</MudText>
+                    </MudStack>
+                    <MudStack Row="true" Justify="Justify.SpaceBetween">
+                        <MudText Typo="Typo.body2" Style="color: #5f6368;">Plano</MudText>
+                        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled">@_empresa.Plano</MudChip>
+                    </MudStack>
+                    <MudStack Row="true" Justify="Justify.SpaceBetween">
+                        <MudText Typo="Typo.body2" Style="color: #5f6368;">Status</MudText>
+                        <MudChip T="string" Size="Size.Small"
+                                 Color="@(_empresa.Status == StatusEmpresa.Ativa ? Color.Success : Color.Error)"
+                                 Variant="Variant.Filled">
+                            @_empresa.Status
+                        </MudChip>
+                    </MudStack>
+                    @if (_empresa.DataVencimentoPlano != default)
+                    {
+                        <MudStack Row="true" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.body2" Style="color: #5f6368;">Vencimento do Plano</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 600;">@_empresa.DataVencimentoPlano.ToString("dd/MM/yyyy")</MudText>
+                        </MudStack>
+                    }
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+
+        @* Formulario de edicao *@
+        <MudItem xs="12" md="8">
+            <MudPaper Class="pa-4" Elevation="0" Style="border-radius: 16px; border: 1px solid rgba(0,0,0,0.06);">
+                <MudText Typo="Typo.h6" Class="mb-4" Style="font-weight: 700;">Editar Dados da Empresa</MudText>
+                <EditForm Model="_form" OnValidSubmit="HandleSalvar">
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="_form.Nome" Label="Razão Social" Required="true"
+                                          Variant="Variant.Outlined" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="_form.NomeFantasia" Label="Nome Fantasia" Required="true"
+                                          Variant="Variant.Outlined" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="_form.Telefone" Label="Telefone"
+                                          Mask="@(new PatternMask("(00) 00000-0000"))"
+                                          Variant="Variant.Outlined"
+                                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Phone" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="_form.CorPrimaria" Label="Cor da Marca"
+                                          Variant="Variant.Outlined"
+                                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Palette" />
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudText Typo="Typo.body2" Style="color: #5f6368; margin-bottom: 6px;">Logotipo da Empresa</MudText>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                @if (!string.IsNullOrWhiteSpace(_empresa?.LogoUrl))
+                                {
+                                    <MudImage Src="@_empresa.LogoUrl" Alt="Logo atual"
+                                              Style="height: 56px; width: auto; object-fit: contain; border-radius: 8px; border: 1px solid rgba(0,0,0,0.08);" />
+                                }
+                                <InputFile id="logoInput" OnChange="HandleLogoChange"
+                                           accept=".jpg,.jpeg,.png,.gif,.webp" style="display:none" />
+                                <MudButton HtmlTag="label" for="logoInput"
+                                           Variant="Variant.Outlined" Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Rounded.Upload"
+                                           Disabled="_enviandoLogo"
+                                           Style="text-transform: none; border-radius: 10px;">
+                                    @if (_enviandoLogo)
+                                    {
+                                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                        <span>Enviando...</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Selecionar Logo</span>
+                                    }
+                                </MudButton>
+                            </MudStack>
+                            <MudText Typo="Typo.caption" Style="color: #9aa0a6; margin-top: 4px; display: block;">
+                                Formatos permitidos: JPG, PNG, GIF ou WEBP (máx. 2 MB)
+                            </MudText>
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                                       Disabled="_salvando" Style="border-radius: 12px; text-transform: none; font-weight: 600;">
+                                @if (_salvando)
+                                {
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" Color="Color.Surface" />
+                                    <span>Salvando...</span>
+                                }
+                                else
+                                {
+                                    <MudIcon Icon="@Icons.Material.Rounded.Save" Class="mr-1" Size="Size.Small" />
+                                    <span>Salvar alterações</span>
+                                }
+                            </MudButton>
+                        </MudItem>
+                    </MudGrid>
+                </EditForm>
+            </MudPaper>
+        </MudItem>
+
+        @* Limites do Plano *@
+        <MudItem xs="12" md="5">
+            <MudPaper Class="pa-4" Elevation="0" Style="border-radius: 16px; border: 1px solid rgba(0,0,0,0.06);">
+                <MudText Typo="Typo.h6" Class="mb-3" Style="font-weight: 700;">Limites do Plano</MudText>
+                <MudStack Spacing="3">
+                    @* Veículos *@
+                    <div>
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-1">
+                            <MudText Typo="Typo.body2">Veículos cadastrados</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 700; color: #1a73e8;">
+                                @_empresa!.TotalVeiculos / @_empresa.LimiteVeiculosEfetivo
+                            </MudText>
+                        </MudStack>
+                        @{
+                            double pctV = Math.Min(100, _empresa.TotalVeiculos * 100.0 / Math.Max(1, _empresa.LimiteVeiculosEfetivo));
+                        }
+                        <MudProgressLinear Value="@pctV" Color="@(pctV >= 90 ? Color.Error : pctV >= 70 ? Color.Warning : Color.Primary)"
+                                           Rounded="true" Size="Size.Small" />
+                        @if (_empresa.LimiteVeiculosExtra > 0)
+                        {
+                            <MudText Typo="Typo.caption" Style="color: #5f6368; margin-top: 2px; display: block;">
+                                @PlanBaseLimit(_empresa.Plano, "veiculos") base + @_empresa.LimiteVeiculosExtra extra
+                            </MudText>
+                        }
+                    </div>
+                    @* Usuários *@
+                    <div>
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-1">
+                            <MudText Typo="Typo.body2">Usuários ativos</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 700; color: #1a73e8;">
+                                @_empresa!.TotalUsuarios / @_empresa.LimiteUsuariosEfetivo
+                            </MudText>
+                        </MudStack>
+                        @{
+                            double pctU = Math.Min(100, _empresa.TotalUsuarios * 100.0 / Math.Max(1, _empresa.LimiteUsuariosEfetivo));
+                        }
+                        <MudProgressLinear Value="@pctU" Color="@(pctU >= 90 ? Color.Error : pctU >= 70 ? Color.Warning : Color.Primary)"
+                                           Rounded="true" Size="Size.Small" />
+                        @if (_empresa.LimiteUsuariosExtra > 0)
+                        {
+                            <MudText Typo="Typo.caption" Style="color: #5f6368; margin-top: 2px; display: block;">
+                                @PlanBaseLimit(_empresa.Plano, "usuarios") base + @_empresa.LimiteUsuariosExtra extra
+                            </MudText>
+                        }
+                    </div>
+                    @* Motoristas *@
+                    <div>
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-1">
+                            <MudText Typo="Typo.body2">Motoristas ativos</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 700; color: #1a73e8;">
+                                @_empresa!.TotalMotoristas / @_empresa.LimiteMotoristasEfetivo
+                            </MudText>
+                        </MudStack>
+                        @{
+                            double pctM = Math.Min(100, _empresa.TotalMotoristas * 100.0 / Math.Max(1, _empresa.LimiteMotoristasEfetivo));
+                        }
+                        <MudProgressLinear Value="@pctM" Color="@(pctM >= 90 ? Color.Error : pctM >= 70 ? Color.Warning : Color.Primary)"
+                                           Rounded="true" Size="Size.Small" />
+                        @if (_empresa.LimiteMotoristasExtra > 0)
+                        {
+                            <MudText Typo="Typo.caption" Style="color: #5f6368; margin-top: 2px; display: block;">
+                                @PlanBaseLimit(_empresa.Plano, "motoristas") base + @_empresa.LimiteMotoristasExtra extra
+                            </MudText>
+                        }
+                    </div>
+                </MudStack>
+
+                @if (!_empresa.PlanoAtivo)
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mt-3" Dense="true" Icon="@Icons.Material.Rounded.Warning">
+                        Plano vencido. Renove para continuar usando a plataforma.
+                    </MudAlert>
+                }
+                else
+                {
+                    <MudText Typo="Typo.caption" Style="color: #9aa0a6; margin-top: 12px; display: block;">
+                        Vence em @_empresa.DataVencimentoPlano.ToString("dd/MM/yyyy")
+                    </MudText>
+                }
+            </MudPaper>
+        </MudItem>
+
+        @* Alterar / Renovar Plano *@
+        <MudItem xs="12" md="7">
+            <MudPaper Class="pa-4" Elevation="0" Style="border-radius: 16px; border: 1px solid rgba(0,0,0,0.06);">
+                <MudText Typo="Typo.h6" Class="mb-3" Style="font-weight: 700;">Alterar / Renovar Plano</MudText>
+
+                @* Seletores *@
+                <MudGrid Spacing="2" Class="mb-3">
+                    <MudItem xs="12">
+                        <MudSelect @bind-Value="_novoPlano" Label="Plano" Variant="Variant.Outlined" Dense="true">
+                            @foreach (TipoPlano p in Enum.GetValues<TipoPlano>())
+                            {
+                                bool abaixoDoAtual = _empresa is not null && p < _empresa.Plano;
+                                <MudSelectItem Value="p" Disabled="abaixoDoAtual">
+                                    @p @(PlanoPreco(p) == 0 ? "— Grátis" : $"— R$ {PlanoPreco(p):N2}/mês")
+                                    @(abaixoDoAtual ? " (downgrade não permitido)" : "")
+                                </MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="4">
+                        <MudTextField @bind-Value="_extraVeiculos" Label="Veículos extras"
+                                      InputType="InputType.Number" Variant="Variant.Outlined"
+                                      HelperText="R$ 15,00 / unidade" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="4">
+                        <MudTextField @bind-Value="_extraUsuarios" Label="Usuários extras"
+                                      InputType="InputType.Number" Variant="Variant.Outlined"
+                                      HelperText="R$ 12,00 / unidade" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="4">
+                        <MudTextField @bind-Value="_extraMotoristas" Label="Motoristas extras"
+                                      InputType="InputType.Number" Variant="Variant.Outlined"
+                                      HelperText="R$ 10,00 / unidade" />
+                    </MudItem>
+                </MudGrid>
+
+                @* Detalhamento do valor *@
+                @if (PlanoPreco(_novoPlano) > 0 || _extraVeiculos > 0 || _extraUsuarios > 0 || _extraMotoristas > 0)
+                {
+                    <MudStack Spacing="1" Class="mb-2" Style="background: rgba(26,115,232,0.04); border-radius: 10px; padding: 12px;">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.body2" Style="color: #5f6368;">Plano @_novoPlano</MudText>
+                            <MudText Typo="Typo.body2">R$ @(PlanoPreco(_novoPlano).ToString("F2"))</MudText>
+                        </MudStack>
+                        @if (_extraVeiculos > 0)
+                        {
+                            <MudStack Row="true" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.body2" Style="color: #5f6368;">@_extraVeiculos veículo(s) extra</MudText>
+                                <MudText Typo="Typo.body2">R$ @((_extraVeiculos * 15m).ToString("F2"))</MudText>
+                            </MudStack>
+                        }
+                        @if (_extraUsuarios > 0)
+                        {
+                            <MudStack Row="true" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.body2" Style="color: #5f6368;">@_extraUsuarios usuário(s) extra</MudText>
+                                <MudText Typo="Typo.body2">R$ @((_extraUsuarios * 12m).ToString("F2"))</MudText>
+                            </MudStack>
+                        }
+                        @if (_extraMotoristas > 0)
+                        {
+                            <MudStack Row="true" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.body2" Style="color: #5f6368;">@_extraMotoristas motorista(s) extra</MudText>
+                                <MudText Typo="Typo.body2">R$ @((_extraMotoristas * 10m).ToString("F2"))</MudText>
+                            </MudStack>
+                        }
+                        <MudDivider />
+                        <MudStack Row="true" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.body2" Style="font-weight: 700;">Próxima parcela</MudText>
+                            <MudText Typo="Typo.body2" Style="font-weight: 700; color: #1a73e8; font-size: 1rem;">
+                                R$ @(ValorProximaParcela().ToString("F2"))
+                            </MudText>
+                        </MudStack>
+                    </MudStack>
+                    @if (_empresa is not null)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" Icon="@Icons.Material.Rounded.Info">
+                            Ao salvar, as alterações entram em vigor imediatamente. O novo valor será cobrado na próxima renovação em <strong>@_empresa.DataVencimentoPlano.ToString("dd/MM/yyyy")</strong>.
+                        </MudAlert>
+                    }
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                        O plano Trial é gratuito. Selecione outro plano para ver o valor.
+                    </MudAlert>
+                }
+
+                @* Botão salvar alteração de plano *@
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SalvarAlteracaoPlanoAsync"
+                               Disabled="_salvandoPlano"
+                               StartIcon="@Icons.Material.Rounded.Save"
+                               Style="text-transform: none; border-radius: 10px;">
+                        @if (_salvandoPlano) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" /> }
+                        Salvar alteração de plano
+                    </MudButton>
+
+                    @* Botão PIX — habilitado só 5 dias antes do vencimento *@
+                    @if (PlanoPreco(_empresa!.Plano) > 0)
+                    {
+                        <MudTooltip Text="@(!PixHabilitado ? $"Disponível a partir de {_empresa.DataVencimentoPlano.AddDays(-5):dd/MM/yyyy}" : "")"
+                                    Placement="Placement.Top">
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="GerarPixAsync"
+                                       Disabled="@(!PixHabilitado || _gerandoPix)"
+                                       StartIcon="@Icons.Material.Rounded.QrCode2"
+                                       Style="text-transform: none; border-radius: 10px;">
+                                @if (_gerandoPix) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" /> }
+                                Gerar PIX de renovação
+                            </MudButton>
+                        </MudTooltip>
+                    }
+                </MudStack>
+                @if (!PixHabilitado && PlanoPreco(_empresa!.Plano) > 0)
+                {
+                    <MudText Typo="Typo.caption" Style="color: #9aa0a6; display: block; margin-top: 4px;">
+                        PIX disponível 5 dias antes do vencimento (@_empresa.DataVencimentoPlano.AddDays(-5).ToString("dd/MM/yyyy"))
+                    </MudText>
+                }
+
+                @if (_pixResponse is not null)
+                {
+                    <MudDivider Class="my-3" />
+                    <MudStack AlignItems="AlignItems.Center" Spacing="2">
+                        <img src="data:image/png;base64,@_pixResponse.QrCodeBase64"
+                             style="width: 100%; max-width: 180px; aspect-ratio: 1; border-radius: 8px; display: block;" alt="QR Code PIX" />
+                        <MudTextField Value="@_pixResponse.Payload" Label="Pix Copia e Cola"
+                                      Variant="Variant.Outlined" ReadOnly="true" FullWidth="true"
+                                      Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Rounded.ContentCopy"
+                                      OnAdornmentClick="CopiarPayloadAsync" />
+                    </MudStack>
+                }
+            </MudPaper>
+        </MudItem>
+
+        @* Termos de Uso *@
+        <MudItem xs="12">
+            <MudPaper Class="pa-4" Elevation="0" Style="border-radius: 16px; border: 1px solid rgba(0,0,0,0.06);">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.h6" Style="font-weight: 700;">Termos de Uso</MudText>
+                        <MudText Typo="Typo.body2" Style="color: #5f6368;">
+                            Consulte os Termos de Uso e a Política de Privacidade da plataforma.
+                        </MudText>
+                    </MudStack>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.Description"
+                               OnClick="AbrirTermos"
+                               Style="text-transform: none; border-radius: 10px; white-space: nowrap;">
+                        Ver Termos
+                    </MudButton>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+
+        @* Historico de pagamentos *@
+        <MudItem xs="12">
+            <MudPaper Class="pa-4" Elevation="0" Style="border-radius: 16px; border: 1px solid rgba(0,0,0,0.06);">
+                <MudText Typo="Typo.h6" Class="mb-4" Style="font-weight: 700;">Histórico de Faturamento</MudText>
+                @if (_pagamentos.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Style="color: #5f6368;">Nenhum registro de pagamento encontrado.</MudText>
+                }
+                else
+                {
+                    <div style="overflow-x: auto; border-radius: 12px;">
+                    <MudTable Items="_pagamentos" Dense="true" Hover="true" Elevation="0"
+                              Style="min-width: 520px; border-radius: 12px; overflow: hidden;">
+                        <HeaderContent>
+                            <MudTh>Competência</MudTh>
+                            <MudTh>Plano</MudTh>
+                            <MudTh>Valor</MudTh>
+                            <MudTh>Vencimento</MudTh>
+                            <MudTh>Data de Pagamento</MudTh>
+                            <MudTh>Status</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@context.Referencia</MudTd>
+                            <MudTd>@context.Plano</MudTd>
+                            <MudTd>@context.Valor.ToString("C2")</MudTd>
+                            <MudTd>@context.DataVencimento.ToString("dd/MM/yyyy")</MudTd>
+                            <MudTd>@(context.DataPagamento?.ToString("dd/MM/yyyy") ?? "-")</MudTd>
+                            <MudTd>
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
+                                         Color="@(context.Status == StatusPagamentoEmpresa.Pago ? Color.Success : context.Status == StatusPagamentoEmpresa.Atrasado ? Color.Error : Color.Warning)">
+                                    @context.Status
+                                </MudChip>
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private readonly List<BreadcrumbItem> _breadcrumbs = [
+        new BreadcrumbItem("Início", "/dashboard", icon: Icons.Material.Rounded.Home),
+        new BreadcrumbItem("Empresa", null, disabled: true)
+    ];
+
+    private EmpresaResponseDto? _empresa;
+    private List<PagamentoResponseDto> _pagamentos = [];
+    private readonly PerfilForm _form = new();
+    private bool _loading = true;
+    private bool _salvando;
+    private bool _enviandoLogo;
+    private PixResponseDto? _pixResponse;
+    private bool _gerandoPix;
+    private bool _salvandoPlano;
+
+    // Campos de seleção de plano / extras
+    private TipoPlano _novoPlano = TipoPlano.Trial;
+    private int _extraVeiculos;
+    private int _extraUsuarios;
+    private int _extraMotoristas;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        _loading = true;
+        _empresa = await EmpresaService.GetMinhaEmpresaAsync();
+        _pagamentos = await EmpresaService.GetPagamentosAsync();
+
+        if (_empresa is not null)
+        {
+            _form.Nome = _empresa.Nome;
+            _form.NomeFantasia = _empresa.NomeFantasia;
+            _form.Telefone = _empresa.Telefone ?? string.Empty;
+            _form.CorPrimaria = _empresa.CorPrimaria;
+
+            // Inicializa seletores com valores atuais da empresa
+            _novoPlano = _empresa.Plano;
+            _extraVeiculos = _empresa.LimiteVeiculosExtra;
+            _extraUsuarios = _empresa.LimiteUsuariosExtra;
+            _extraMotoristas = _empresa.LimiteMotoristasExtra;
+        }
+
+        _loading = false;
+    }
+
+    private async Task HandleSalvar()
+    {
+        _salvando = true;
+        try
+        {
+            var telefone = string.IsNullOrWhiteSpace(_form.Telefone)
+                ? null
+                : new string(_form.Telefone.Where(char.IsDigit).ToArray());
+
+            var dto = new AtualizarPerfilEmpresaDto(
+                _form.Nome, _form.NomeFantasia,
+                telefone,
+                _form.CorPrimaria);
+
+            var r = await EmpresaService.AtualizarPerfilAsync(dto);
+            if (r.Success)
+            {
+                Snackbar.Add("Dados atualizados com sucesso.", Severity.Success);
+                await CarregarAsync();
+            }
+            else
+            {
+                Snackbar.Add(r.Error!, Severity.Error);
+            }
+        }
+        finally
+        {
+            _salvando = false;
+        }
+    }
+
+    private Task AbrirTermos()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true };
+        return DialogService.ShowAsync<TermosDialog>("Termos de Uso", options);
+    }
+
+    private async Task HandleLogoChange(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file is null) return;
+
+        const long maxBytes = 2 * 1024 * 1024;
+        if (file.Size > maxBytes)
+        {
+            Snackbar.Add("O arquivo excede o tamanho máximo permitido (2 MB).", Severity.Warning);
+            return;
+        }
+
+        _enviandoLogo = true;
+        try
+        {
+            using var stream = file.OpenReadStream(maxAllowedSize: maxBytes);
+            var logoUrl = await EmpresaService.UploadLogoAsync(stream, file.Name, file.ContentType, file.Size);
+            if (logoUrl is not null)
+            {
+                Snackbar.Add("Logotipo atualizado com sucesso.", Severity.Success);
+                await CarregarAsync();
+            }
+            else
+            {
+                Snackbar.Add("Não foi possível enviar o logotipo. Verifique o formato do arquivo e tente novamente.", Severity.Error);
+            }
+        }
+        finally
+        {
+            _enviandoLogo = false;
+        }
+    }
+
+    // Habilitado quando faltar 5 dias ou menos para vencer (inclui já vencido)
+    private bool PixHabilitado => _empresa is not null
+        && _empresa.Plano != TipoPlano.Trial
+        && _empresa.DataVencimentoPlano <= DateTime.UtcNow.AddDays(5);
+
+    // Valor prévia baseado nos seletores (preview em tempo real)
+    private decimal ValorProximaParcela() =>
+        PlanoPreco(_novoPlano)
+        + _extraVeiculos   * 15m
+        + _extraUsuarios   * 12m
+        + _extraMotoristas * 10m;
+
+    // Valor real salvo (usado pelo PIX)
+    private decimal ValorSalvo() {
+        if (_empresa is null) return 0;
+        return PlanoPreco(_empresa.Plano)
+             + _empresa.LimiteVeiculosExtra   * 15m
+             + _empresa.LimiteUsuariosExtra   * 12m
+             + _empresa.LimiteMotoristasExtra * 10m;
+    }
+
+    private async Task SalvarAlteracaoPlanoAsync()
+    {
+        _salvandoPlano = true;
+        try
+        {
+            var dto = new AlterarPlanoClienteDto(_novoPlano, _extraVeiculos, _extraUsuarios, _extraMotoristas);
+            var r = await EmpresaService.AlterarMeuPlanoAsync(dto);
+            if (r.Success)
+            {
+                Snackbar.Add("Plano atualizado com sucesso.", Severity.Success);
+                _pixResponse = null; // limpa QR anterior pois valor pode ter mudado
+                await CarregarAsync();
+            }
+            else
+            {
+                Snackbar.Add(r.Error ?? "Erro ao salvar.", Severity.Error);
+            }
+        }
+        finally
+        {
+            _salvandoPlano = false;
+        }
+    }
+
+    private async Task GerarPixAsync()
+    {
+        if (_empresa is null) return;
+
+        string cnpjDigitos = new string(_empresa.CNPJ.Where(char.IsDigit).ToArray());
+        string nome = _empresa.NomeFantasia.Length > 35
+            ? _empresa.NomeFantasia[..35]
+            : _empresa.NomeFantasia;
+        string descricao = $"{nome} {cnpjDigitos}";
+
+        _gerandoPix = true;
+        try
+        {
+            _pixResponse = await EmpresaService.GerarPixAsync(ValorSalvo(), descricao);
+            if (_pixResponse is null)
+                Snackbar.Add("Erro ao gerar QR Code PIX.", Severity.Error);
+        }
+        finally
+        {
+            _gerandoPix = false;
+        }
+    }
+
+    private Task CopiarPayloadAsync()
+    {
+        Snackbar.Add("Payload copiado!", Severity.Info);
+        return Task.CompletedTask;
+    }
+
+    private static decimal PlanoPreco(TipoPlano plano) => plano switch {
+        TipoPlano.Essencial    => 79m,
+        TipoPlano.Profissional => 149m,
+        TipoPlano.Empresarial  => 279m,
+        _                      => 0m,
+    };
+
+    private static string PlanBaseLimit(TipoPlano plano, string tipo) => (plano, tipo) switch {
+        (TipoPlano.Trial,        "veiculos")   => "5",
+        (TipoPlano.Essencial,    "veiculos")   => "10",
+        (TipoPlano.Profissional, "veiculos")   => "200",
+        (TipoPlano.Empresarial,  "veiculos")   => "300",
+        (TipoPlano.Trial,        "usuarios")   => "3",
+        (TipoPlano.Essencial,    "usuarios")   => "5",
+        (TipoPlano.Profissional, "usuarios")   => "50",
+        (TipoPlano.Empresarial,  "usuarios")   => "100",
+        (TipoPlano.Trial,        "motoristas") => "10",
+        (TipoPlano.Essencial,    "motoristas") => "25",
+        (TipoPlano.Profissional, "motoristas") => "500",
+        (TipoPlano.Empresarial,  "motoristas") => "1000",
+        _ => "?"
+    };
+
+    private class PerfilForm
+    {
+        public string Nome { get; set; } = string.Empty;
+        public string NomeFantasia { get; set; } = string.Empty;
+        public string Telefone { get; set; } = string.Empty;
+        public string CorPrimaria { get; set; } = "#1a73e8";
+    }
+}
