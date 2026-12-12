@@ -1,5 +1,7 @@
 ﻿# Frota — Sistema de Gestão de Frotas
 
+[![CI](https://github.com/wesleiMoreira/primefrota/actions/workflows/ci.yml/badge.svg)](https://github.com/wesleiMoreira/primefrota/actions/workflows/ci.yml)
+
 Sistema multi-tenant de gestão de frotas desenvolvido em **.NET 10** com **Clean Architecture**, API REST, Blazor Server e .NET MAUI Blazor Hybrid.
 
 ## Stack Tecnológica
@@ -148,7 +150,9 @@ Domínios configurados no Nginx:
 - `api.primefrota.com.br` → API
 - `app.primefrota.com.br` → Blazor Server
 
-## CI/CD (planejado)  > Planejado para uma próxima etapa: ainda não há workflow ativo neste repositório. A tabela abaixo descreve o desenho pretendido.
+## CI (GitHub Actions)
+
+CI ativo: build da API e do Web.Browser e testes de domínio a cada push/PR na main. Deploy/CD ainda não está ativo; a tabela abaixo descreve o desenho pretendido para publicação de imagens.
 
 | Workflow | Trigger | Descrição |
 |---|---|---|
