@@ -17,7 +17,7 @@ Sistema multi-tenant de gestão de frotas desenvolvido em **.NET 10** com **Clea
 | **Exportação** | ClosedXML (Excel) · QuestPDF (PDF) |
 | **Email / SMS** | MailKit (SMTP) · Mobizon HTTP API |
 | **APIs externas** | FIPE (tabela de preços) · Open-Meteo (clima) · Nominatim/OSM (geocoding) |
-| **Infra** | Docker · Nginx (reverse proxy + TLS) · GitHub Actions (CI/CD) |
+| **Infra** | Docker · Nginx (reverse proxy + TLS)  |
 
 ## Arquitetura e Projetos
 
@@ -148,7 +148,7 @@ Domínios configurados no Nginx:
 - `api.primefrota.com.br` → API
 - `app.primefrota.com.br` → Blazor Server
 
-## CI/CD (GitHub Actions)
+## CI/CD (planejado)  > Planejado para uma próxima etapa: ainda não há workflow ativo neste repositório. A tabela abaixo descreve o desenho pretendido.
 
 | Workflow | Trigger | Descrição |
 |---|---|---|
